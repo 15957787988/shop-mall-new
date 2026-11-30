@@ -62,10 +62,6 @@
             <div class="creation-fields">
               <label>上架平台<Select v-model:value="platform" :options="platformOptions" /></label>
               <label>语言<Select v-model:value="language" :options="languageOptions" /></label>
-              <label v-if="ratioOptions.length"
-                >图片比例<Select v-model:value="aspect" :options="ratioOptions"
-              /></label>
-
               <label v-if="isGptImageFlare">输出格式<Select v-model:value="outputFormat" :options="outputFormatOptions" :disabled="locked" /></label>
             </div>
             <div class="creation-fields">
@@ -78,6 +74,9 @@
               /></label>
               <label v-if="resolutionOptions.length"
                 >分辨率<Select v-model:value="resolution" :options="resolutionOptions"
+              /></label>
+              <label v-if="ratioOptions.length"
+                >图片比例<Select v-model:value="aspect" :options="ratioOptions"
               /></label>
             </div>
             <p v-if="modelsError" class="creation-error">
@@ -113,6 +112,7 @@
 </template>
 
 <script setup lang="ts">
+import { platformOptions, languageOptions } from '@/constants/creation-options'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { Alert, Button, Input, Radio, Select } from 'ant-design-vue'
@@ -149,17 +149,8 @@ const reference = ref<string[]>([])
 const uploads = reactive({ product: false, reference: false })
 const mode = ref('')
 const requirements = ref('')
-const platform = ref('亚马逊')
+const platform = ref('amazon')
 const language = ref('中文')
-const platformOptions = [
-  '亚马逊',
-  '淘宝 / 天猫 / 1688',
-  'TikTok Shop',
-  'Shopee',
-  'Lazada',
-  '独立站',
-].map((value) => ({ label: value, value }))
-const languageOptions = ['中文', '英语', '日语'].map((value) => ({ label: value, value }))
 const models = ref<CommonAiModelItem[]>([])
 const modelsLoading = ref(false)
 const modelsError = ref('')

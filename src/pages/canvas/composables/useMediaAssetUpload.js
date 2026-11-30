@@ -311,9 +311,9 @@ export function useMediaAssetUpload(options = {}) {
           continue
         }
         finishItem(id, url)
-      } catch {
+      } catch (error) {
         removePlaceholder(id)
-        message.error('图片上传失败')
+        message.error(error.message || '图片上传失败，请重试')
       }
     }
   }
@@ -358,9 +358,9 @@ export function useMediaAssetUpload(options = {}) {
     try {
       const url = await resolveUploadUrl(file)
       finishItem(id, url, { duration })
-    } catch {
+    } catch (error) {
       removePlaceholder(id)
-      message.error('视频上传失败')
+      message.error(error.message || '视频上传失败，请重试')
     }
   }
 
@@ -404,9 +404,9 @@ export function useMediaAssetUpload(options = {}) {
     try {
       const url = await resolveUploadUrl(file)
       finishItem(id, url, { duration, thumb: url })
-    } catch {
+    } catch (error) {
       removePlaceholder(id)
-      message.error('音频上传失败')
+      message.error(error.message || '音频上传失败，请重试')
     }
   }
 
@@ -424,9 +424,9 @@ export function useMediaAssetUpload(options = {}) {
     try {
       const url = await resolveUploadUrl(file)
       finishItem(id, url, { fileName: file.name })
-    } catch {
+    } catch (error) {
       removePlaceholder(id)
-      message.error('文档上传失败')
+      message.error(error.message || '文档上传失败，请重试')
     }
   }
 

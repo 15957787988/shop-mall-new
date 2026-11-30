@@ -119,6 +119,7 @@ async function applyMediaUrl(url, name = '', dur = 0, completed = false) {
     src: url,
     outputValue: url,
     fileName: name || '资产音频',
+    uploadError: '',
     duration: duration.value,
   })
   refreshNodeInternals()
@@ -142,13 +143,16 @@ async function onLocalUpload(file) {
   }
 
   uploading.value = true
+  patchData({ uploadError: '' })
   try {
     const url = await uploadCanvasFile(file)
     if (disposed) return
     await applyMediaUrl(url, file.name, dur, true)
-  } catch {
+  } catch (error) {
     if (disposed) return
-    message.error('音频上传失败')
+    const content = error.message || '音频上传失败，请重试'
+    patchData({ uploadError: content })
+    message.error(content)
   } finally {
     uploading.value = false
   }
@@ -295,7 +299,7 @@ onBeforeUnmount(() => {
       <template v-else>
         <div class="audio-placeholder">
           <span class="ph-icon">🎧</span>
-          <span class="ph-hint">点击右上角上传音频</span>
+          <span class="ph-hint" role="status">{{ data.uploadError || '点击右上角上传音频' }}</span>
           <span class="ph-hint ph-hint-sub">mp3 / wav · 单文件 ≤15s</span>
         </div>
       </template>

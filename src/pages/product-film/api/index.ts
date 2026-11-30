@@ -21,6 +21,7 @@ export interface FilmConfig {
   videoTypes: Record<string, string>
 }
 export interface FilmRequest {
+  facts?: string
   title: string
   script: string
   imageUrls: string[]

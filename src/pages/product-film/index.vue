@@ -231,7 +231,10 @@
                   preload="metadata"
                   @loadedmetadata="paintThumb"
                 /><PlayCircleOutlined />
-                <span v-if="task.duration" class="studio__duration-badge">{{ task.duration }}s</span>
+                <span class="film-type-label">{{ filmType(task) }}</span>
+                <span v-if="task.duration" class="studio__duration-badge"
+                  >{{ task.duration }}s</span
+                >
               </button>
               <div v-else class="film-processing">
                 <Spin v-if="isPending(task)" /><VideoCameraOutlined v-else />
@@ -243,21 +246,28 @@
                   }}
                 </p>
               </div>
-              <div class="film-task-info">
+              <div v-if="!isPending(task)" class="film-task-info">
                 <footer class="media-actions">
-                  <Button class="media-action"
+                  <Button
+                    v-if="task.status === 20 && task.videoUrl"
+                    class="media-action"
                     type="text"
                     aria-label="下载"
                     title="下载"
                     :loading="action === `download-${task.id}`"
                     :disabled="task.status !== 20 || !task.videoUrl || !!action"
                     @click="download(task)"
-                  ><DownloadOutlined /></Button>
+                    ><DownloadOutlined
+                  /></Button>
                   <Popconfirm
                     v-if="!isPending(task)"
                     title="删除这条成片记录？"
                     @confirm="remove(task.id)"
-                    ><Button class="media-action media-action--danger" title="删除" type="text" :aria-label="`删除${task.creationTitle || '商品短片'}`"
+                    ><Button
+                      class="media-action media-action--danger"
+                      title="删除"
+                      type="text"
+                      :aria-label="`删除${task.creationTitle || '商品短片'}`"
                       ><DeleteOutlined /></Button
                   ></Popconfirm>
                 </footer>
@@ -288,7 +298,16 @@
         <div class="studio-preview__stage">
           <video :src="selected.videoUrl" controls autoplay playsinline />
           <div class="studio-preview__bar media-actions">
-            <button class="media-action" aria-label="下载" title="下载" type="button" :disabled="!!action" @click="download(selected)"><DownloadOutlined />下载</button>
+            <button
+              class="media-action"
+              aria-label="下载"
+              title="下载"
+              type="button"
+              :disabled="!!action"
+              @click="download(selected)"
+            >
+              <DownloadOutlined />下载
+            </button>
           </div>
         </div>
         <StudioPromptDetails :work="selected" />
@@ -297,6 +316,7 @@
   </PageContainer>
 </template>
 <script setup lang="ts">
+import { marketCodeOptions, languageCodeOptions } from '@/constants/creation-options'
 import ResultPagination from '@/components/ui/ResultPagination.vue'
 import StudioPromptDetails from '@/components/studio/StudioPromptDetails.vue'
 import '@/pages/product-video/video.scss'
@@ -313,7 +333,12 @@ import {
   Spin,
   message,
 } from 'ant-design-vue'
-import { DownloadOutlined, DeleteOutlined, PlayCircleOutlined, VideoCameraOutlined } from '@ant-design/icons-vue'
+import {
+  DownloadOutlined,
+  DeleteOutlined,
+  PlayCircleOutlined,
+  VideoCameraOutlined,
+} from '@ant-design/icons-vue'
 import PageContainer from '@/components/ui/PageContainer.vue'
 import ImageUpload from '@/components/UploadFile/src/ImageUpload.vue'
 import AiWriteButton from '@/components/AiWriteButton.vue'
@@ -321,14 +346,7 @@ import { useToast } from '@/composables/useToast'
 import { downloadStudioFile, loadStudioModels, type CommonAiModelItem } from '@/service/api/studio'
 import ModelImagePanel from '@/components/creation/ModelImagePanel.vue'
 import { estimateModelPoints, formatModelPoints } from '@/lib/modelPricing'
-import {
-  createFilm,
-  deleteFilm,
-  getConfig,
-  listFilms,
-  planFilm,
-  saveFilm,
-} from './api'
+import { createFilm, deleteFilm, getConfig, listFilms, planFilm, saveFilm } from './api'
 import { aiWriteSellingPoints } from '@/service/api/shop-image-group'
 import type { FilmConfig, FilmTask, FilmRequest } from './api'
 interface ScriptDraft {
@@ -344,7 +362,7 @@ const { addToast } = useToast()
 const config = ref<FilmConfig>(),
   // ponytail: mock 商品图，联调完删除
   images = ref<string[]>([
-    'https://static.pixpix.media/molili-agent/2026/06/06/2063156402817470464/_1780729792681_d1V3EWqD.webp?x-oss-process=image/resize,m_lfit,w_320/quality,q_85/format,webp',
+    'https://gw.alicdn.com/bao/uploaded/i4/2210908455333/O1CN0194gO6S1pGZAZpCkhT_!!2210908455333.jpg_.webp',
   ]),
   modelId = ref<number>()
 const title = ref(''),
@@ -356,7 +374,7 @@ const title = ref(''),
 const market = ref('china'),
   language = ref('zh'),
   selectedType = ref(''),
-  selectedTypes = computed(() => selectedType.value ? [selectedType.value] : []),
+  selectedTypes = computed(() => (selectedType.value ? [selectedType.value] : [])),
   drafts = ref<Record<string, ScriptDraft>>({})
 const planning = ref(false),
   analyzing = ref(false),
@@ -365,8 +383,14 @@ const planning = ref(false),
   action = ref(''),
   submitProgress = ref('')
 const modelDescription = ref('')
-const modelImages = ref<string[]>([]), imageModels = ref<CommonAiModelItem[]>([]), imageModelsLoading = ref(true), modelBusy = ref(false), modelLoadError = ref('')
-const busy = computed(() => planning.value || analyzing.value || submitting.value || modelBusy.value)
+const modelImages = ref<string[]>([]),
+  imageModels = ref<CommonAiModelItem[]>([]),
+  imageModelsLoading = ref(true),
+  modelBusy = ref(false),
+  modelLoadError = ref('')
+const busy = computed(
+  () => planning.value || analyzing.value || submitting.value || modelBusy.value
+)
 const tasks = ref<FilmTask[]>([]),
   selected = ref<FilmTask>(),
   page = ref(1),
@@ -384,24 +408,21 @@ const fallbackTypes: Record<string, string> = {
   unboxing: '开箱种草',
   reaction: '反应展示',
 }
+function filmType(task: FilmTask) {
+  const type = Object.keys(fallbackTypes).find(
+    (key) =>
+      task.creationLabel === key ||
+      task.creationLabel === fallbackTypes[key] ||
+      task.creationTitle?.endsWith(` · ${fallbackTypes[key]}`)
+  )
+  return type ? fallbackTypes[type] : task.creationLabel || '商品短片'
+}
 const options = (map: Record<string, string>) =>
   Object.entries(map).map(([value, label]) => ({ value, label }))
 const typeOptions = computed(() => options(config.value?.videoTypes || fallbackTypes))
-const marketOptions = computed(() =>
-  options(
-    config.value?.markets || {
-      china: '中国',
-      'north-america': '北美',
-      europe: '欧洲',
-      'southeast-asia': '东南亚',
-      japan: '日本',
-      korea: '韩国',
-    }
-  )
-)
-const languageOptions = computed(() =>
-  options(config.value?.languages || { zh: '中文', en: '英语' })
-)
+const marketOptions = marketCodeOptions
+const languageOptions = languageCodeOptions
+
 watch(
   selectedTypes,
   (values) => {
@@ -437,6 +458,7 @@ function requestFor(draft: ScriptDraft): Omit<FilmRequest, 'submitKey'> {
   return {
     title: title.value.trim() || '商品短片',
     script: draft.script,
+    facts: facts.value.trim(),
     imageUrls: [...images.value],
     modelImageUrl: modelImages.value[0],
     modelDescription: modelDescription.value,
@@ -629,8 +651,15 @@ async function submit() {
     return
   }
   const totalReferences = images.value.length + modelImages.value.length
-  const limit = Number(currentModel.value?.mediaLimits?.platformMaxImages ?? currentModel.value?.mediaLimits?.maxImages ?? 1)
-  if (totalReferences > limit) { error.value = `当前模型最多支持${limit}张参考图（含模特），请减少商品图或更换模型`; return }
+  const limit = Number(
+    currentModel.value?.mediaLimits?.platformMaxImages ??
+      currentModel.value?.mediaLimits?.maxImages ??
+      1
+  )
+  if (totalReferences > limit) {
+    error.value = `当前模型最多支持${limit}张参考图（含模特），请减少商品图或更换模型`
+    return
+  }
   if (!pendingDrafts.value.length) {
     error.value = '这些脚本已提交，可在右侧查看。重新生成或编辑脚本后可再次创作。'
     return
@@ -680,7 +709,11 @@ async function download(task: FilmTask) {
 function paintThumb(event: Event) {
   const video = event.target
   if (!(video instanceof HTMLVideoElement) || video.currentTime > 0) return
-  try { video.currentTime = 0.1 } catch { /* 点击后仍可打开播放器。 */ }
+  try {
+    video.currentTime = 0.1
+  } catch {
+    /* 点击后仍可打开播放器。 */
+  }
 }
 async function save(id: number) {
   if (action.value) return
@@ -710,9 +743,16 @@ async function remove(id: number) {
   }
 }
 onMounted(() => {
-  void loadStudioModels('image').then(models => { if (!disposed) imageModels.value = models })
-    .catch((e: unknown) => { if (!disposed) modelLoadError.value = explain(e) })
-    .finally(() => { imageModelsLoading.value = false })
+  void loadStudioModels('image')
+    .then((models) => {
+      if (!disposed) imageModels.value = models
+    })
+    .catch((e: unknown) => {
+      if (!disposed) modelLoadError.value = explain(e)
+    })
+    .finally(() => {
+      imageModelsLoading.value = false
+    })
 })
 onMounted(async () => {
   try {
@@ -1001,7 +1041,7 @@ onBeforeUnmount(() => {
     bottom: 8px;
     padding: 3px 8px;
     border-radius: 8px;
-    background: var(--color-media-veil);
+    background: var(--color-media-backdrop);
     color: var(--color-on-media);
     font-size: 12px;
   }
@@ -1009,7 +1049,7 @@ onBeforeUnmount(() => {
     position: absolute;
     font-size: 46px;
     color: var(--color-on-media);
-    background: var(--color-media-veil);
+    background: var(--color-media-backdrop);
     border-radius: 50%;
   }
   &:focus-visible {
@@ -1017,8 +1057,23 @@ onBeforeUnmount(() => {
     outline-offset: -4px;
   }
 }
+.film-type-label {
+  position: absolute;
+  inset: 10px auto auto 10px;
+  max-width: calc(100% - 20px);
+  color: var(--color-on-media);
+  text-align: left;
+  pointer-events: none;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+}
 .film-processing {
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 4 / 3;
   min-height: 200px;
+  height: 100%;
   display: grid;
   justify-items: center;
   align-content: center;
@@ -1027,6 +1082,7 @@ onBeforeUnmount(() => {
   background: var(--color-surface-2);
   text-align: center;
   p {
+    margin: 0;
     color: var(--color-ink-secondary);
     font-size: 13px;
     line-height: 1.7;

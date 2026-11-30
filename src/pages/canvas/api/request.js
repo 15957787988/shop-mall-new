@@ -43,7 +43,7 @@ const request = {
   upload({ url, data, timeout }) {
     const headers = buildApiHeaders()
     delete headers['Content-Type']
-    return unwrap(axios.post(prefix(url), data, { headers, timeout: timeout || 300000 }))
+    return unwrap(axios.post(prefix(url), data, { headers, timeout: timeout || 1800000 }))
   },
   download({ url, timeout, signal }) {
     return axios

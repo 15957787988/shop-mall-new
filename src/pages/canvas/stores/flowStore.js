@@ -482,6 +482,8 @@ export const useFlowStore = defineStore('flow', () => {
   }
 
   function isLegacyVideoWithoutHistory(node) {
+    // 上传节点没有生成历史是正常状态，资产库导入和本地上传均可从画布移除。
+    if (node?.type === 'videoUploadNode') return false
     if (!node?.type?.toLowerCase().includes('video')) return false
     const data = node.data || {}
     if (!data.src) return false

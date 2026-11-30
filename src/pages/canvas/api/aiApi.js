@@ -23,6 +23,7 @@ function sleep(ms) {
 function isPollRetryableError(err) {
   const status = err?.response?.status
   if (status === 502 || status === 503 || status === 504) return true
+  if (err?.isAxiosError && !err.response && !err.__CANCEL__ && err.code !== 'ERR_CANCELED') return true
   const msg = String(err?.message || '')
   return msg.includes('Network Error') || msg.includes('timeout') || msg.includes('超时')
 }

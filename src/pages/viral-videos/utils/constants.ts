@@ -1,3 +1,4 @@
+import { MARKET_NAMES, LANGUAGE_NAMES } from '@/constants/creation-options'
 /** 视频风格 videoType 与展示配置 */
 export const VIDEO_TYPE_CONFIG = [
   {
@@ -108,8 +109,8 @@ export const REPLICATE_DEMOS = [
   },
 ] as const
 
-export const MARKETS = ['北美', '欧洲', '东南亚', '中国']
-export const LANGUAGES = ['英语', '西班牙语', '法语', '中文']
+export const MARKETS = MARKET_NAMES
+export const LANGUAGES = LANGUAGE_NAMES
 
 export const RATIO_OPTIONS = [
   { label: '9:16', value: '9:16' },

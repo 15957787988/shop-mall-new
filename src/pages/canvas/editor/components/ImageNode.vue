@@ -113,6 +113,7 @@ async function applyMediaUrl(url, name = '', completed = false) {
     outputValue: url,
     fileName: name || '资产图片',
     genError: '',
+    uploadError: '',
     ...(label ? { label } : {})
   })
   refreshNodeInternals()
@@ -121,13 +122,16 @@ async function applyMediaUrl(url, name = '', completed = false) {
 async function onLocalUpload(file) {
   if (disposed || !store.canEditNode(props.id) || isUploading.value || isGenerating.value) return
   uploading.value = true
+  patchData({ uploadError: '' })
   try {
     const url = await uploadCanvasFile(file)
     if (disposed) return
     await applyMediaUrl(url, file.name, true)
-  } catch {
+  } catch (error) {
     if (disposed) return
-    message.error('图片上传失败')
+    const content = error.message || '图片上传失败，请重试'
+    patchData({ uploadError: content })
+    message.error(content)
   } finally {
     uploading.value = false
   }
@@ -239,9 +243,9 @@ function onLocalFileChange(e) {
         </div>
       </template>
 
-      <template v-else-if="genError">
-        <div class="img-placeholder img-error-state">
-          <div class="gen-error-text">{{ genError }}</div>
+      <template v-else-if="data.uploadError || genError">
+        <div class="img-placeholder img-error-state" role="status">
+          <div class="gen-error-text">{{ genError || data.uploadError }}</div>
         </div>
       </template>
 

@@ -3,6 +3,7 @@ import NProgress from 'nprogress'
 import { ApiError, type CommonResult } from '@/types/api'
 import { getAccessToken } from '@/lib/auth/storage'
 import { apiEnv } from '@/service/env'
+import { businessResponseError, reportRequestError, responseErrorMessage } from '@/service/requestError'
 
 axios.defaults.baseURL = apiEnv.baseUrl
 axios.defaults.timeout = 120000
@@ -59,17 +60,17 @@ export function buildApiHeaders(
 function unwrapResponse<T>(json: CommonResult<T>, skipAuth?: boolean): T {
   if (!skipAuth && json.code === 401) {
     onUnauthorized?.()
-    throw new ApiError(json.msg || '登录已过期，请重新登录', 401, json)
+    throw reportRequestError(new ApiError(responseErrorMessage(json) || '登录已过期，请重新登录', 401, json))
   }
   if (json.code !== 0) {
-    throw new ApiError(json.msg || '请求失败', json.code, json)
+    throw reportRequestError(new ApiError(responseErrorMessage(json) || '请求失败，请稍后重试', json.code, json))
   }
   return json.data
 }
 
 function assertNotMock() {
   if (apiEnv.useMock) {
-    throw new ApiError('VITE_USE_MOCK=true，未走真实接口', -1)
+    throw reportRequestError(new ApiError('VITE_USE_MOCK=true，未走真实接口', -1))
   }
 }
 
@@ -108,8 +109,21 @@ axios.interceptors.request.use(
 )
 
 axios.interceptors.response.use(
-  (res) => {
+  async (res) => {
   //  NProgress.done()
+    let body: unknown = res.data
+    if (body instanceof Blob && body.type.includes('json')) {
+      try {
+        body = JSON.parse(await body.text())
+      } catch {
+        throw reportRequestError(new ApiError('服务器响应格式错误，请稍后重试', 502))
+      }
+    }
+    const error = businessResponseError(body)
+    if (error) {
+      if (error.code === 401 && res.config.headers?.Authorization) onUnauthorized?.()
+      throw reportRequestError(error)
+    }
     const path = (res.config.url || '').split('?')[0]
     // 仅提交生成后同步余额，历史与状态查询不能再次触发余额查询。
     const submission = res.config.method?.toLowerCase() === 'post' && (
@@ -123,7 +137,8 @@ axios.interceptors.response.use(
   },
   (error) => {
   //  NProgress.done()
-    return Promise.reject(error)
+    if (error?.response?.status === 401 && error.config?.headers?.Authorization) onUnauthorized?.()
+    return Promise.reject(reportRequestError(error))
   },
 )
 
@@ -180,6 +195,7 @@ const http: Http = {
     delete headers['Content-Type']
     return axios
       .post<CommonResult<T>>(url, formData, {
+        timeout: options?.timeoutMs ?? 1800000,
         headers: {
           ...headers,
           ...options?.headers,
@@ -200,19 +216,25 @@ const http: Http = {
 
   async fetchStream(url, body, options) {
     assertNotMock()
-    const response = await fetch(resolveUrl(url), {
-      method: 'POST',
-      headers: buildApiHeaders(options?.headers, { skipAuth: options?.skipAuth }),
-      body: JSON.stringify(body),
-    })
-    if (response.status === 401) {
-      onUnauthorized?.()
-      throw new ApiError('登录已过期，请重新登录', 401)
+    try {
+      const response = await fetch(resolveUrl(url), {
+        method: 'POST',
+        headers: buildApiHeaders(options?.headers, { skipAuth: options?.skipAuth }),
+        body: JSON.stringify(body),
+      })
+      const json: unknown = !response.ok || response.headers.get('content-type')?.includes('json')
+        ? await response.clone().json().catch(() => null) : null
+      const businessError = businessResponseError(json)
+      if (!options?.skipAuth && (response.status === 401 || businessError?.code === 401)) onUnauthorized?.()
+      if (!response.ok) {
+        throw new ApiError(responseErrorMessage(json)
+          || (response.status === 401 ? '登录已过期，请重新登录' : `请求失败（HTTP ${response.status}），请稍后重试`), response.status, json)
+      }
+      if (businessError) throw businessError
+      return response
+    } catch (error) {
+      throw reportRequestError(error)
     }
-    if (!response.ok) {
-      throw new ApiError(`请求失败 (${response.status})`, response.status)
-    }
-    return response
   },
 }
 

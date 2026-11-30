@@ -204,7 +204,7 @@ const form = reactive<SaleorFormData>({
     //'https://img.alicdn.com/imgextra/i2/2220869854318/O1CN01913XAlEYF2E1WPjS_!!4611686018427380846-0-item_pic.jpg_.webp',
     //'https://img.alicdn.com/imgextra/i3/2206896265887/O1CN01TlN9s3wcuLD1chua_!!2206896265887.jpg_.webp',
   ],
-  platform: '阿里巴巴',
+  platform: 'amazon',
   country: '中国',
   language: '中文',
   aspectRatio: '1:1',

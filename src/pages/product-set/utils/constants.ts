@@ -19,34 +19,7 @@ export const PAGE_SIZE = 20;
 export const POLL_INTERVAL = 15000;
 
 
-export const platformOptions = [
-  { label: "亚马逊", value: "amazon" },
-  { label: "阿里巴巴", value: "阿里巴巴" },
-  { label: "拼多多", value: "拼多多" },
-  { label: "抖音电商", value: "抖音电商" },
-];
-
-export const countryOptions = [
-  { label: "美国", value: "美国" },
-  { label: "英国", value: "英国" },
-  { label: "日本", value: "日本" },
-  { label: "中国", value: "中国" },
-  { label: "无", value: "无" },
-];
-
-export const languageOptions = [
-  { label: "英文", value: "英文" },
-  { label: "中文", value: "中文" },
-  { label: "俄语", value: "俄语" },
-  { label: "西语", value: "西语" },
-  { label: "德语", value: "德语" },
-  { label: "日语", value: "日语" },
-  { label: "韩语", value: "韩语" },
-  { label: "葡萄牙语", value: "葡萄牙语" },
-  { label: "印尼语", value: "印尼语" },
-  { label: "泰语", value: "泰语" },
-  { label: "无文字", value: "无文字" },
-];
+export { platformOptions, countryOptions, languageOptions } from '@/constants/creation-options';
 
 /** 模型列表未加载时的兜底比例（与多数模型默认一致） */
 export const FALLBACK_RATIO_OPTIONS = [{ label: "1:1", value: "1:1" }];

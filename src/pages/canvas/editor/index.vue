@@ -190,7 +190,7 @@
           @close="mediaPanel = ''"
           @locate="locateHistoryNode"
         />
-        <NodeActionBar v-if="!mediaPanel" :readonly="!canEdit" :save-canvas="flushAndSave" />
+        <NodeActionBar v-if="!mediaPanel" :readonly="!canEdit" />
       </div> </div
     ><!-- /canvas-body -->
 
@@ -1488,10 +1488,11 @@ async function dropMediaFiles(files, e) {
         }
         if (kind === 'video' && duration > 0) patch.duration = duration
         store.updateNodeResult(node.id, patch, getNodes.value)
-      } catch {
+      } catch (error) {
         if (!active()) return
-        store.updateNodeResult(node.id, { uploading: false }, getNodes.value)
-        ElMessage.error(`${file.name} 上传失败`)
+        const content = error.message || '文件上传失败，请重试'
+        store.updateNodeResult(node.id, { uploading: false, uploadError: content }, getNodes.value)
+        ElMessage.error(content)
       }
     })()
   }

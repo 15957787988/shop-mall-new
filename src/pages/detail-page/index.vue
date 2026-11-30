@@ -213,6 +213,7 @@
 </template>
 
 <script setup lang="ts">
+import { platformOptions, languageOptions } from '@/constants/creation-options'
 import AiWriteButton from '@/components/AiWriteButton.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -260,13 +261,8 @@ const { addToast } = useToast()
 const title = ref('')
 const sellingPoints = ref('')
 const requirements = ref('')
-const platform = ref('电商商品展示')
+const platform = ref('amazon')
 const language = ref('中文')
-const platformOptions = ['电商商品展示', 'Amazon A+', '独立站', '社交媒体'].map((value) => ({
-  label: value,
-  value,
-}))
-const languageOptions = ['中文', '英语', '日语'].map((value) => ({ label: value, value }))
 const references = reactive<Record<string, string[]>>({})
 const uploads = reactive<Record<string, boolean>>({})
 const selectedModules = ref<string[]>([])

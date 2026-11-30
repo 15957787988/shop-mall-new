@@ -1,10 +1,12 @@
 import { createVNode, ref } from 'vue'
 import { Input, Modal, message } from 'ant-design-vue'
+import { showErrorToast } from '@/composables/useToast'
 
 function show(type, input) {
   const content = typeof input === 'string' ? input : input?.message || ''
   const raw = typeof input === 'object' ? input?.duration : undefined
   const duration = raw > 20 ? raw / 1000 : raw
+  if (type === 'error') return showErrorToast(content, duration)
   return duration ? message[type]({ content, duration }) : message[type](content)
 }
 
