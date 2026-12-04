@@ -162,23 +162,28 @@
           :class="{ 'film-results-scroll--examples': !tasks.length }"
         >
           <div v-if="!tasks.length" class="film-examples" aria-label="商品视频示例">
+            <div v-for="(url, index) in exampleVideos" :key="url" class="film-example">
             <video
-              v-for="(url, index) in exampleVideos"
-              :key="url"
+              v-if="!failedExamples.has(url)"
               :src="url"
-              class="film-example"
               :aria-label="`视频示例${index + 1}`"
               tabindex="0"
               muted
               loop
               playsinline
               preload="metadata"
+              @error="failedExamples.add(url)"
               @loadedmetadata="seekExample"
               @pointerenter="playExample"
               @pointerleave="pauseExample"
               @focus="playExample"
               @blur="pauseExample"
             />
+            <div v-else class="film-example__error" role="status">
+              <span>示例暂时无法播放</span>
+              <button type="button" @click="failedExamples.delete(url)">重试</button>
+            </div>
+            </div>
           </div>
           <div v-else class="film-task-list" aria-live="polite">
             <article v-for="task in tasks" :key="taskKey(task)" class="film-task">
@@ -282,7 +287,8 @@ import { marketCodeOptions, languageCodeOptions } from '@/constants/creation-opt
 import ResultPagination from '@/components/ui/ResultPagination.vue'
 import StudioPromptDetails from '@/components/studio/StudioPromptDetails.vue'
 import '@/pages/product-video/video.scss'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeMount, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue'
+import { suppressMediaReferrer } from '@/lib/media-referrer'
 import {
   Alert,
   Button,
@@ -311,6 +317,10 @@ import { estimateModelPoints, formatModelPoints } from '@/lib/modelPricing'
 import { createFilm, deleteFilm, getConfig, listFilms, taskKey } from './api'
 import { aiWriteSellingPoints } from '@/service/api/shop-image-group'
 import type { FilmConfig, FilmTask, FilmRequest } from './api'
+let restoreReferrer: (() => void) | undefined
+onBeforeMount(() => { restoreReferrer = suppressMediaReferrer(document) })
+onUnmounted(() => { restoreReferrer?.() })
+const failedExamples = ref(new Set<string>())
 const exampleVideos = [
   'https://xiuxiu-pro-pre-new.meitudata.com/viral_video_storage/result/62fcdaafb7c65553830a7f3b514c8dce.mp4',
   'https://storage.pixpix.media/pixpix/frontend/images/tools/seller-video-short-drama.mp4',
@@ -659,6 +669,34 @@ onBeforeUnmount(() => {
   max-height: 220px;
   overflow-y: auto;
 }
+.film-example video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.film-example__error {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px;
+  text-align: center;
+  color: var(--color-ink-secondary);
+  font-size: 12px;
+  button {
+    min-height: 36px;
+    padding: 6px 14px;
+    border: 1px solid var(--color-border-whisper);
+    border-radius: 8px;
+    background: var(--color-surface-0);
+    color: var(--color-ink-primary);
+    cursor: pointer;
+  }
+}
 @media (max-width: 960px), (max-height: 600px) {
   .film-editor-scroll,
   .film-results-scroll {
@@ -844,6 +882,8 @@ onBeforeUnmount(() => {
   background: var(--color-surface-1);
 }
 .film-example {
+  position: relative;
+  overflow: hidden;
   display: block;
   width: 100%;
   min-width: 0;
