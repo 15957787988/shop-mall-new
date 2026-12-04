@@ -1,5 +1,7 @@
 # AGENTS.md
 
+- 商品成片列表使用taskId字符串+taskType明确任务身份，Vue键和操作状态用taskKey，视频操作只用videoTaskId字符串；不根据ID正负号选择接口，不转Number以免精度丢失。前端回归运行node scripts/test-product-film-identity.cjs。
+
 - 本项目为 Vue 3 + TypeScript 前端应用
 - 构建工具：Vite 2（`vite@2`，SFC 插件 `@vitejs/plugin-vue@1`）
 - 样式：Sass（`sass`）。组件样式用 `<style lang="scss">`，不要用 Less

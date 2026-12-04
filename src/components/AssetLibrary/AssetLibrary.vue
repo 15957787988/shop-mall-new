@@ -355,8 +355,8 @@ async function upload(event: Event) {
   const session = sessionVersion.value
   const kinds = [...uploadKinds.value]
   uploading.value = true
-  for (const file of files) {
-    if (disposed || session !== sessionVersion.value || !isLoggedIn.value) break
+  await Promise.all(files.map(async (file) => {
+    if (disposed || session !== sessionVersion.value || !isLoggedIn.value) return
     try {
       if (!matchesLibraryUpload(file.name, kinds))
         throw new Error(`${file.name} 格式不符合当前类型，仅支持 ${libraryUploadAccept(kinds)}`)
@@ -367,7 +367,7 @@ async function upload(event: Event) {
     } catch (e) {
       addToast(e instanceof Error ? e.message : `${file.name} 上传失败`, 'error')
     }
-  }
+  }))
   uploading.value = false
   if (disposed || session !== sessionVersion.value || !isLoggedIn.value) return
   if (count) {

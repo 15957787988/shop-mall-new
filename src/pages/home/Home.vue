@@ -44,6 +44,12 @@
           </div>
         </form>
       </div>
+      <nav class="home-shortcuts" aria-label="常用工具">
+        <router-link v-for="item in shortcuts" :key="item.path" :to="item.path">
+          <span class="home-shortcuts__icon"><component :is="item.icon" /></span>
+          <span>{{ item.label }}</span>
+        </router-link>
+      </nav>
     </section>
     <ToolCatalog title="热门工具" :image-overrides="toolImages" showcase />
     <HomeShowcases />
@@ -61,6 +67,9 @@ import {
   PlusOutlined,
   PictureOutlined,
   VideoCameraOutlined,
+  LinkOutlined,
+  AudioOutlined,
+  FolderOpenOutlined,
 } from '@ant-design/icons-vue'
 import ToolCatalog from '@/components/tools/ToolCatalog.vue'
 import HomeExplore from './HomeExplore.vue'
@@ -71,6 +80,11 @@ const modes = [
   { label: '图片创作', path: '/image', icon: PictureOutlined },
   { label: '视频创作', path: '/product-video', icon: VideoCameraOutlined },
   { label: '图片复刻', path: '/image-remix', icon: CopyOutlined },
+]
+const shortcuts = [
+  { label: '链接解析', path: '/media-parser', icon: LinkOutlined },
+  { label: '音频创作', path: '/audio', icon: AudioOutlined },
+  { label: '资产库', path: '/agent-lib', icon: FolderOpenOutlined },
 ]
 const toolImages: Record<string, string> = {
   'detail-page': imageAssetUrl('creation-demo/detail.png'),
@@ -143,6 +157,52 @@ function startCreation() {
 }
 .home-composer-shell {
   text-align: start;
+}
+.home-shortcuts {
+  display: flex;
+  justify-content: center;
+  gap: clamp(28px, 6vw, 80px);
+  margin-block-start: 32px;
+  a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    min-inline-size: 64px;
+    padding: 4px;
+    border-radius: 12px;
+    color: var(--color-ink-secondary);
+    font-size: 13px;
+    text-decoration: none;
+    transition: color 0.2s;
+  }
+  &__icon {
+    display: grid;
+    place-items: center;
+    inline-size: 52px;
+    block-size: 52px;
+    border: 1px solid var(--color-border-whisper);
+    border-radius: 16px;
+    background: var(--color-surface-0);
+    color: var(--color-workbench-blue);
+    font-size: 24px;
+    transition: transform 0.2s, border-color 0.2s;
+  }
+  a:hover {
+    color: var(--color-workbench-blue);
+  }
+  a:hover .home-shortcuts__icon {
+    border-color: var(--color-workbench-line);
+    transform: translateY(-2px);
+  }
+  a:focus-visible {
+    outline: 2px solid var(--color-workbench-blue);
+    outline-offset: 4px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    a, &__icon { transition: none; }
+    a:hover .home-shortcuts__icon { transform: none; }
+  }
 }
 .home-composer {
   position: relative;

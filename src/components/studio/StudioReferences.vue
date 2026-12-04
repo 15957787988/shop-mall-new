@@ -95,7 +95,7 @@ interface ReferenceItem {
   label: string
   number: number
 }
-const props = defineProps<{ work: StudioWork; sourceVideoUrl?: string }>()
+const props = defineProps<{ work: Omit<StudioWork, 'id'>; sourceVideoUrl?: string }>()
 const expanded = ref(true)
 const activeType = ref('images')
 const preview = ref<ReferenceItem | null>(null)

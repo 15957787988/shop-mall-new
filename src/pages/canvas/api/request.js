@@ -1,6 +1,6 @@
 import axios from 'axios'
 import { ApiError } from '@/types/api'
-import { buildApiHeaders } from '@/service/http'
+import http, { buildApiHeaders } from '@/service/http'
 
 function prefix(url) {
   if (!url) return url
@@ -41,9 +41,7 @@ const request = {
     return unwrap(axios.delete(prefix(url), { ...config({ timeout, signal }), params }))
   },
   upload({ url, data, timeout }) {
-    const headers = buildApiHeaders()
-    delete headers['Content-Type']
-    return unwrap(axios.post(prefix(url), data, { headers, timeout: timeout || 1800000 }))
+    return http.upload(prefix(url), data, { timeoutMs: timeout || 1800000 })
   },
   download({ url, timeout, signal }) {
     return axios

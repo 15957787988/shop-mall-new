@@ -1,3 +1,4 @@
+import { withUploadSlot } from '@/service/uploadQueue'
 import axios, { type AxiosRequestConfig } from 'axios'
 import NProgress from 'nprogress'
 import { ApiError, type CommonResult } from '@/types/api'
@@ -191,17 +192,19 @@ const http: Http = {
 
   upload<T>(url: string, formData: FormData, options?: HttpRequestOptions) {
     assertNotMock()
-    const headers = buildApiHeaders({}, { skipAuth: options?.skipAuth })
-    delete headers['Content-Type']
-    return axios
-      .post<CommonResult<T>>(url, formData, {
-        timeout: options?.timeoutMs ?? 1800000,
-        headers: {
-          ...headers,
-          ...options?.headers,
-        },
-      })
-      .then((res) => unwrapResponse(res.data, options?.skipAuth))
+    return withUploadSlot(() => {
+      const headers = buildApiHeaders({}, { skipAuth: options?.skipAuth })
+      delete headers['Content-Type']
+      return axios
+        .post<CommonResult<T>>(url, formData, {
+          timeout: options?.timeoutMs ?? 1800000,
+          headers: {
+            ...headers,
+            ...options?.headers,
+          },
+        })
+        .then((res) => unwrapResponse(res.data, options?.skipAuth))
+    })
   },
 
   getBlob(url, params, options) {

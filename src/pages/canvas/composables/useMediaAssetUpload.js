@@ -8,12 +8,12 @@ import {
   AUDIO_TYPES,
   isAudioFile,
   readAudioDuration,
-  validateAudioUpload
+  validateAudioUpload,
 } from '../utils/audioConstraints'
 import {
   isValidVideoDuration,
   validateVideoUpload,
-  VIDEO_TOTAL_MAX_DURATION
+  VIDEO_TOTAL_MAX_DURATION,
 } from '../utils/videoConstraints'
 import { validateAudioTotalDuration, AUDIO_TOTAL_MAX_DURATION } from '../utils/audioConstraints'
 
@@ -28,7 +28,7 @@ const DOC_TYPES = [
   'application/vnd.ms-powerpoint',
   'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   'application/vnd.ms-excel',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 ]
 
 const ACCEPT_IMAGE = 'image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp'
@@ -39,7 +39,7 @@ export function buildMediaAccept({
   allowImage = true,
   allowVideo = true,
   allowAudio = false,
-  allowDoc = false
+  allowDoc = false,
 } = {}) {
   const parts = []
   if (allowImage) parts.push(ACCEPT_IMAGE)
@@ -140,7 +140,7 @@ export function useMediaAssetUpload(options = {}) {
     /** 参考视频总时长上限（秒），来自模型 maxTotalVideoDuration */
     maxVideoTotalDuration: options.maxVideoTotalDuration ?? VIDEO_TOTAL_MAX_DURATION,
     /** 参考音频总时长上限（秒），来自模型 maxTotalAudioDuration */
-    maxAudioTotalDuration: options.maxAudioTotalDuration ?? AUDIO_TOTAL_MAX_DURATION
+    maxAudioTotalDuration: options.maxAudioTotalDuration ?? AUDIO_TOTAL_MAX_DURATION,
   })
 
   const items = ref([])
@@ -259,7 +259,7 @@ export function useMediaAssetUpload(options = {}) {
       url: '',
       thumb: '',
       uploading: true,
-      linkedNodeId: null
+      linkedNodeId: null,
     })
     relabelItems(items.value)
     return id
@@ -290,32 +290,34 @@ export function useMediaAssetUpload(options = {}) {
       return
     }
 
-    for (const file of files.slice(0, remain)) {
-      if (
-        !IMAGE_TYPES.includes(file.type) &&
-        !['jpg', 'jpeg', 'png', 'webp'].includes((file.name.split('.').pop() || '').toLowerCase())
-      ) {
-        message.error('图片仅支持 jpg、png、webp')
-        continue
-      }
-      if (file.size > config.maxImageSize) {
-        message.error(`图片不能超过 ${config.maxImageSize / 1024 / 1024}MB`)
-        continue
-      }
-
-      const id = addPlaceholder('image')
-      try {
-        const url = await resolveUploadUrl(file)
-        if (items.value.some((i) => i.url === url && i.id !== id)) {
-          removePlaceholder(id)
-          continue
+    await Promise.all(
+      files.slice(0, remain).map(async (file) => {
+        if (
+          !IMAGE_TYPES.includes(file.type) &&
+          !['jpg', 'jpeg', 'png', 'webp'].includes((file.name.split('.').pop() || '').toLowerCase())
+        ) {
+          message.error('图片仅支持 jpg、png、webp')
+          return
         }
-        finishItem(id, url)
-      } catch (error) {
-        removePlaceholder(id)
-        message.error(error.message || '图片上传失败，请重试')
-      }
-    }
+        if (file.size > config.maxImageSize) {
+          message.error(`图片不能超过 ${config.maxImageSize / 1024 / 1024}MB`)
+          return
+        }
+
+        const id = addPlaceholder('image')
+        try {
+          const url = await resolveUploadUrl(file)
+          if (items.value.some((i) => i.url === url && i.id !== id)) {
+            removePlaceholder(id)
+            return
+          }
+          finishItem(id, url)
+        } catch (error) {
+          removePlaceholder(id)
+          message.error(error.message || '图片上传失败，请重试')
+        }
+      })
+    )
   }
 
   async function uploadVideoFile(file) {
@@ -354,7 +356,12 @@ export function useMediaAssetUpload(options = {}) {
       return
     }
 
+    if (!canAdd('video')) {
+      message.warning(limitHint('video'))
+      return
+    }
     const id = addPlaceholder('video')
+    items.value.find((item) => item.id === id).duration = duration
     try {
       const url = await resolveUploadUrl(file)
       finishItem(id, url, { duration })
@@ -400,7 +407,12 @@ export function useMediaAssetUpload(options = {}) {
       return
     }
 
+    if (!canAdd('audio')) {
+      message.warning(limitHint('audio'))
+      return
+    }
     const id = addPlaceholder('audio')
+    items.value.find((item) => item.id === id).duration = duration
     try {
       const url = await resolveUploadUrl(file)
       finishItem(id, url, { duration, thumb: url })
@@ -459,7 +471,7 @@ export function useMediaAssetUpload(options = {}) {
       uploading: false,
       linkedNodeId: null,
       fromLibrary: true,
-      duration: Number.isFinite(Number(duration)) ? Number(duration) : undefined
+      duration: Number.isFinite(Number(duration)) ? Number(duration) : undefined,
     })
     relabelItems(items.value)
     return id
@@ -509,49 +521,40 @@ export function useMediaAssetUpload(options = {}) {
     const list = Array.from(files || [])
     if (!list.length) return
 
-    const pendingImages = []
-    for (const file of list) {
-      const kind = detectFileKind(file)
-      if (!kind) {
-        message.error(`${file.name} 不支持，请检查文件格式`)
-        continue
-      }
-      if (kind === 'image') {
-        if (!config.allowImage) {
-          message.warning(kindNotAllowedHint('image'))
-          continue
+    await Promise.all(
+      list.map(async (file) => {
+        const kind = detectFileKind(file)
+        if (!kind) {
+          message.error(`${file.name} 不支持，请检查文件格式`)
+          return
         }
-        // 同批已入队的也计入，避免一次选超限
-        const canQueue = usesVisualPool()
-          ? visualCount() + pendingImages.length < config.maxVisual
-          : imageTotalCount() + pendingImages.length < config.maxImages &&
-            totalCount() + pendingImages.length < config.maxTotal
-        if (canQueue) {
-          pendingImages.push(file)
-        } else {
-          message.warning(limitHint('image'))
+        if (kind === 'image') {
+          if (!config.allowImage) {
+            message.warning(kindNotAllowedHint('image'))
+            return
+          }
+          await uploadImageFiles([file])
+        } else if (kind === 'video') {
+          if (!config.allowVideo) {
+            message.warning(kindNotAllowedHint('video'))
+            return
+          }
+          await uploadVideoFile(file)
+        } else if (kind === 'audio') {
+          if (!config.allowAudio) {
+            message.warning(kindNotAllowedHint('audio'))
+            return
+          }
+          await uploadAudioFile(file)
+        } else if (kind === 'document') {
+          if (!config.allowDoc) {
+            message.warning('当前节点不支持上传文档')
+            return
+          }
+          await uploadDocFile(file)
         }
-      } else if (kind === 'video') {
-        if (!config.allowVideo) {
-          message.warning(kindNotAllowedHint('video'))
-          continue
-        }
-        await uploadVideoFile(file)
-      } else if (kind === 'audio') {
-        if (!config.allowAudio) {
-          message.warning(kindNotAllowedHint('audio'))
-          continue
-        }
-        await uploadAudioFile(file)
-      } else if (kind === 'document') {
-        if (!config.allowDoc) {
-          message.warning('当前节点不支持上传文档')
-          continue
-        }
-        await uploadDocFile(file)
-      }
-    }
-    if (pendingImages.length) await uploadImageFiles(pendingImages)
+      })
+    )
   }
 
   const canAddAny = () =>
@@ -574,6 +577,6 @@ export function useMediaAssetUpload(options = {}) {
     replaceItems,
     mergeReplaceItems,
     ACCEPT,
-    buildMediaAccept
+    buildMediaAccept,
   }
 }

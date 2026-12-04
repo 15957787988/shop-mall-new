@@ -121,7 +121,7 @@
                   item.status === 30 ? '生成失败' : '结果暂不可用'
                 }}</span>
               </div>
-              <div class="studio__actions media-actions">
+              <div v-if="!isPending(item)" class="studio__actions media-actions">
                 <button
                   type="button"
                   class="studio__action media-action"

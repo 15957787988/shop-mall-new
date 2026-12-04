@@ -6,21 +6,20 @@
           <Alert v-if="error" type="error" show-icon :message="error" class="film-notice" />
           <section class="film-section creation-section">
             <h2>
-              上传商品图 <span class="film-muted">同一商品，最多 {{ maxImages }} 张</span>
+              上传商品图
+              <span class="film-muted">支持 1-3 张图片，建议上传多张不同角度的白底图</span>
             </h2>
             <ImageUpload
               preview
               require-login
               save-to-library
-              :max-count="maxImages"
+              :max-count="3"
               :file-size="10"
               :existing-urls="images"
               empty-desc="同一商品，JPG / PNG / WebP，单张不超过10MB"
               @upload-complete="images = $event"
             />
-            <p v-if="images.length > maxImages" class="film-muted">
-              当前模型最多支持 {{ maxImages }} 张图片，请移除多余图片或更换模型。
-            </p>
+            <p v-if="images.length > 1" class="film-muted">最多上传 1 张商品图，请移除多余图片。</p>
           </section>
           <section class="film-section creation-section">
             <div class="film-settings">
@@ -124,7 +123,7 @@
               v-model:urls="modelImages"
               :models="imageModels"
               :models-loading="imageModelsLoading"
-              :disabled="planning || analyzing || submitting"
+              :disabled="analyzing || submitting"
               @busy="modelBusy = $event"
               @description="modelDescription = $event"
             />
@@ -141,57 +140,6 @@
               形象设置会直接用于脚本，无需先生成图片。生成或上传模特图可进一步固定人物外貌；AI生成模特图单独计费。
             </p>
           </section>
-          <section class="film-section creation-section">
-            <header class="film-section-heading">
-              <h2>确认脚本</h2>
-              <Button
-                html-type="button"
-                :loading="planning"
-                :disabled="
-                  (busy && !planning) ||
-                  !facts.trim() ||
-                  !selectedTypes.length ||
-                  !images.length ||
-                  !config?.aiReady
-                "
-                @click="generate"
-                >生成脚本</Button
-              >
-            </header>
-            <p v-if="!selectedTypes.length" class="film-muted">
-              先选择视频类型，再为每种类型生成独立脚本。
-            </p>
-            <article
-              v-for="draft in selectedDrafts"
-              :key="draft.videoType"
-              class="film-script-card"
-            >
-              <label :for="`script-${draft.videoType}`"
-                >{{ draft.label
-                }}<span v-if="isSubmitted(draft)" class="film-muted">
-                  · 已提交 #{{ draft.taskId }}</span
-                ></label
-              >
-              <Input.TextArea
-                :id="`script-${draft.videoType}`"
-                v-model:value="draft.script"
-                :rows="7"
-                :maxlength="15000"
-                :disabled="busy"
-                placeholder="生成脚本后可逐条修改；也可以粘贴自定义脚本"
-                @change="draft.context = contextFor(draft.videoType)"
-              />
-              <p
-                v-if="draft.script && draft.context !== contextFor(draft.videoType)"
-                class="film-script-warning"
-              >
-                商品、模特、市场或时长已变化，请重新生成脚本，或编辑确认后再提交。
-              </p>
-            </article>
-            <p class="film-muted">
-              卖点识别和脚本规划不会提交视频任务。确认后，才按所选类型逐条生成视频。
-            </p>
-          </section>
         </div>
         <footer class="film-submit creation-form__footer">
           <Button
@@ -201,21 +149,39 @@
             block
             :loading="submitting"
             :disabled="loading || busy"
-            >生成视频（共 {{ pendingDrafts.length }} 条 · {{ pointsText }}）</Button
+            >生成视频（共 {{ selectedTypes.length }} 条 · {{ pointsText }}）</Button
           >
-          <span role="status">{{ submitting ? submitProgress : '按模型实际返回结算' }}</span>
+          <span role="status">{{
+            submitting ? submitProgress : '后台自动规划脚本并生成视频，按模型实际返回结算'
+          }}</span>
         </footer>
       </form>
       <section class="film-results creation-results" aria-label="我的成片">
-        <div class="film-results-scroll scroll-area">
-          <div v-if="!tasks.length" class="film-empty">
-            <VideoCameraOutlined />
-            <h3>从一张商品图开始</h3>
-            <p>确认脚本后，由视频模型生成完整动态短片。</p>
-            <span>生成结果支持预览、下载和存入资产库。</span>
+        <div
+          class="film-results-scroll scroll-area"
+          :class="{ 'film-results-scroll--examples': !tasks.length }"
+        >
+          <div v-if="!tasks.length" class="film-examples" aria-label="商品视频示例">
+            <video
+              v-for="(url, index) in exampleVideos"
+              :key="url"
+              :src="url"
+              class="film-example"
+              :aria-label="`视频示例${index + 1}`"
+              tabindex="0"
+              muted
+              loop
+              playsinline
+              preload="metadata"
+              @loadedmetadata="seekExample"
+              @pointerenter="playExample"
+              @pointerleave="pauseExample"
+              @focus="playExample"
+              @blur="pauseExample"
+            />
           </div>
-          <div class="film-task-list" aria-live="polite">
-            <article v-for="task in tasks" :key="task.id" class="film-task">
+          <div v-else class="film-task-list" aria-live="polite">
+            <article v-for="task in tasks" :key="taskKey(task)" class="film-task">
               <button
                 v-if="task.status === 20 && task.videoUrl"
                 type="button"
@@ -239,11 +205,7 @@
               <div v-else class="film-processing">
                 <Spin v-if="isPending(task)" /><VideoCameraOutlined v-else />
                 <p>
-                  {{
-                    isPending(task)
-                      ? '模型正在生成视频，可离开页面稍后查看'
-                      : task.errorMessage || '生成失败'
-                  }}
+                  {{ isPending(task) ? taskProgress(task) : task.errorMessage || '生成失败' }}
                 </p>
               </div>
               <div v-if="!isPending(task)" class="film-task-info">
@@ -254,7 +216,7 @@
                     type="text"
                     aria-label="下载"
                     title="下载"
-                    :loading="action === `download-${task.id}`"
+                    :loading="action === `download-${taskKey(task)}`"
                     :disabled="task.status !== 20 || !task.videoUrl || !!action"
                     @click="download(task)"
                     ><DownloadOutlined
@@ -262,7 +224,7 @@
                   <Popconfirm
                     v-if="!isPending(task)"
                     title="删除这条成片记录？"
-                    @confirm="remove(task.id)"
+                    @confirm="remove(task)"
                     ><Button
                       class="media-action media-action--danger"
                       title="删除"
@@ -275,10 +237,10 @@
             </article>
           </div>
           <ResultPagination
-            v-if="total > 12"
+            v-if="tasks.length && total > 15"
             :current="page"
             :total="total"
-            :page-size="12"
+            :page-size="15"
             class="film-pagination"
             @change="changePage"
           />
@@ -346,23 +308,42 @@ import { useToast } from '@/composables/useToast'
 import { downloadStudioFile, loadStudioModels, type CommonAiModelItem } from '@/service/api/studio'
 import ModelImagePanel from '@/components/creation/ModelImagePanel.vue'
 import { estimateModelPoints, formatModelPoints } from '@/lib/modelPricing'
-import { createFilm, deleteFilm, getConfig, listFilms, planFilm, saveFilm } from './api'
+import { createFilm, deleteFilm, getConfig, listFilms, taskKey } from './api'
 import { aiWriteSellingPoints } from '@/service/api/shop-image-group'
 import type { FilmConfig, FilmTask, FilmRequest } from './api'
-interface ScriptDraft {
-  videoType: string
-  label: string
-  script: string
-  context: string
-  submitKey: string
-  payload: string
-  taskId?: number
+const exampleVideos = [
+  'https://xiuxiu-pro-pre-new.meitudata.com/viral_video_storage/result/62fcdaafb7c65553830a7f3b514c8dce.mp4',
+  'https://storage.pixpix.media/pixpix/frontend/images/tools/seller-video-short-drama.mp4',
+  'https://xiuxiu-pro-new.meitudata.com/poster/4357dfb92b5f04b870d26fc4f086ba79.mp4',
+  'https://xiuxiu-pro-new.meitudata.com/poster/daa27f37d9530e1f9c9dab5f5369242b.mp4',
+  'https://xiuxiu-pro-new.meitudata.com/poster/fa07801d6c0fa1a2f74be86f56e6f632.mp4',
+  'https://getapib.org/video/9998203728990670-0dd404db-9afc-45bf-84e9-d60ec1666289-video_task_01M8X1D3WCKKJJZZCWWJVAX40T.mp4',
+  'https://static.pixpix.media/pixpix/2026/11/24/dc55bdef1a2b4ff2a3c773d13f5b526b.mp4',
+  'https://xiuxiu-pro-new.meitudata.com/poster/44fcf855f7865c11a54b81902a92be31.mp4',
+]
+const activeExamples = new WeakSet<HTMLVideoElement>()
+function seekExample(event: Event) {
+  const video = event.currentTarget as HTMLVideoElement
+  if (!activeExamples.has(video) && video.readyState >= 1 && video.currentTime === 0) {
+    video.currentTime = 0.1
+  }
+}
+function playExample(event: Event) {
+  const video = event.currentTarget as HTMLVideoElement
+  activeExamples.add(video)
+  video.play().catch(() => {})
+}
+function pauseExample(event: Event) {
+  const video = event.currentTarget as HTMLVideoElement
+  activeExamples.delete(video)
+  video.pause()
+  if (video.readyState >= 1) video.currentTime = 0.1
 }
 const { addToast } = useToast()
 const config = ref<FilmConfig>(),
   // ponytail: mock 商品图，联调完删除
   images = ref<string[]>([
-    'https://gw.alicdn.com/bao/uploaded/i4/2210908455333/O1CN0194gO6S1pGZAZpCkhT_!!2210908455333.jpg_.webp',
+    // 'https://img.alicdn.com/imgextra/i4/2223370925651/O1CN01dBHdUSusRcG1EXNA_!!2223370925651.jpg_.webp',
   ]),
   modelId = ref<number>()
 const title = ref(''),
@@ -374,10 +355,8 @@ const title = ref(''),
 const market = ref('china'),
   language = ref('zh'),
   selectedType = ref(''),
-  selectedTypes = computed(() => (selectedType.value ? [selectedType.value] : [])),
-  drafts = ref<Record<string, ScriptDraft>>({})
-const planning = ref(false),
-  analyzing = ref(false),
+  selectedTypes = computed(() => (selectedType.value ? [selectedType.value] : []))
+const analyzing = ref(false),
   submitting = ref(false),
   loading = ref(true),
   action = ref(''),
@@ -388,9 +367,7 @@ const modelImages = ref<string[]>([]),
   imageModelsLoading = ref(true),
   modelBusy = ref(false),
   modelLoadError = ref('')
-const busy = computed(
-  () => planning.value || analyzing.value || submitting.value || modelBusy.value
-)
+const busy = computed(() => analyzing.value || submitting.value || modelBusy.value)
 const tasks = ref<FilmTask[]>([]),
   selected = ref<FilmTask>(),
   page = ref(1),
@@ -423,41 +400,10 @@ const typeOptions = computed(() => options(config.value?.videoTypes || fallbackT
 const marketOptions = marketCodeOptions
 const languageOptions = languageCodeOptions
 
-watch(
-  selectedTypes,
-  (values) => {
-    for (const type of values)
-      if (!drafts.value[type])
-        drafts.value[type] = {
-          videoType: type,
-          label: config.value?.videoTypes?.[type] || fallbackTypes[type],
-          script: '',
-          context: '',
-          submitKey: '',
-          payload: '',
-        }
-  },
-  { flush: 'sync' }
-)
-const selectedDrafts = computed(() =>
-  selectedTypes.value.map((type) => drafts.value[type]).filter(Boolean)
-)
-function contextFor(type: string) {
-  return JSON.stringify([
-    images.value,
-    facts.value,
-    modelImages.value,
-    modelDescription.value,
-    market.value,
-    language.value,
-    duration.value,
-    type,
-  ])
-}
-function requestFor(draft: ScriptDraft): Omit<FilmRequest, 'submitKey'> {
+const lastSubmission = ref<{ payload: string; key: string }>()
+function requestFor(): Omit<FilmRequest, 'submitKey'> {
   return {
     title: title.value.trim() || '商品短片',
-    script: draft.script,
     facts: facts.value.trim(),
     imageUrls: [...images.value],
     modelImageUrl: modelImages.value[0],
@@ -466,15 +412,11 @@ function requestFor(draft: ScriptDraft): Omit<FilmRequest, 'submitKey'> {
     ratio: ratio.value,
     resolution: resolution.value,
     duration: duration.value,
-    videoType: draft.videoType,
+    videoType: selectedType.value,
     market: market.value,
     language: language.value,
   }
 }
-function isSubmitted(draft: ScriptDraft) {
-  return !!draft.taskId && draft.payload === JSON.stringify(requestFor(draft))
-}
-const pendingDrafts = computed(() => selectedDrafts.value.filter((draft) => !isSubmitted(draft)))
 const currentModel = computed(() =>
   config.value?.models.find((model) => model.id === modelId.value)
 )
@@ -495,19 +437,6 @@ const resolutionOptions = computed(() =>
 )
 const minDuration = computed(() => Math.max(4, currentModel.value?.pricing?.minDuration || 4))
 const maxDuration = computed(() => Math.min(30, currentModel.value?.pricing?.maxDuration || 15))
-const maxImages = computed(() =>
-  Math.max(
-    1,
-    Math.min(
-      5,
-      Number(
-        currentModel.value?.mediaLimits?.platformMaxImages ??
-          currentModel.value?.mediaLimits?.maxImages ??
-          1
-      )
-    )
-  )
-)
 const points = computed(() =>
   estimateModelPoints(currentModel.value, {
     resolution: resolution.value,
@@ -521,9 +450,19 @@ const pointsText = computed(() =>
   formatModelPoints(
     points.value == null
       ? null
-      : Math.round(points.value * pendingDrafts.value.length * 1000) / 1000
+      : Math.round(points.value * selectedTypes.value.length * 1000) / 1000
   )
 )
+function taskProgress(task: FilmTask) {
+  const phases: Record<string, string> = {
+    QUEUED: '任务已排队，可离开页面稍后查看',
+    PLANNING: '正在规划脚本，可离开页面稍后查看',
+    REVIEWING: '正在评审脚本，可离开页面稍后查看',
+    READY: '脚本已通过，等待提交视频',
+    SUBMITTING: '正在提交视频生成',
+  }
+  return phases[task.stage || ''] || '模型正在生成视频，可离开页面稍后查看'
+}
 const isPending = (task: FilmTask) => [0, 10, 11, 12].includes(task.status)
 const explain = (e: unknown) => (e instanceof Error ? e.message : '操作失败，请重试')
 watch(modelId, () => {
@@ -553,61 +492,6 @@ async function analyze() {
     analyzing.value = false
   }
 }
-async function generate() {
-  if (busy.value || !images.value.length || !facts.value.trim() || !selectedTypes.value.length)
-    return
-  planning.value = true
-  error.value = ''
-  const body = {
-    imageUrls: [...images.value],
-    modelImageUrl: modelImages.value[0],
-    modelDescription: modelDescription.value,
-    facts: facts.value,
-    duration: duration.value,
-    market: market.value,
-    language: language.value,
-    videoTypes: [...selectedTypes.value],
-  }
-  const snapshot = JSON.stringify([
-    images.value,
-    facts.value,
-    modelImages.value,
-    modelDescription.value,
-    market.value,
-    language.value,
-    duration.value,
-    selectedTypes.value,
-  ])
-  try {
-    const result = await planFilm(body)
-    if (
-      !disposed &&
-      snapshot ===
-        JSON.stringify([
-          images.value,
-          facts.value,
-          modelImages.value,
-          modelDescription.value,
-          market.value,
-          language.value,
-          duration.value,
-          selectedTypes.value,
-        ])
-    ) {
-      for (const item of result)
-        drafts.value[item.videoType] = {
-          ...item,
-          context: contextFor(item.videoType),
-          submitKey: '',
-          payload: '',
-        }
-    }
-  } catch (e: unknown) {
-    error.value = explain(e)
-  } finally {
-    planning.value = false
-  }
-}
 async function refresh() {
   const seq = ++pageSeq
   if (timer) clearTimeout(timer)
@@ -630,24 +514,16 @@ function changePage(value: number) {
 }
 async function submit() {
   if (busy.value) return
+  if (!config.value?.aiReady) {
+    error.value = '脚本规划服务暂不可用'
+    return
+  }
   if (!modelId.value || currentModel.value?.disabled || points.value == null) {
     error.value = '请选择已配置价格的可用视频模型'
     return
   }
-  if (
-    !images.value.length ||
-    images.value.length > maxImages.value ||
-    !selectedDrafts.value.length
-  ) {
+  if (!images.value.length || !selectedType.value || !facts.value.trim()) {
     error.value = '请上传商品图，并选择视频类型'
-    return
-  }
-  if (
-    selectedDrafts.value.some(
-      (draft) => !draft.script.trim() || draft.context !== contextFor(draft.videoType)
-    )
-  ) {
-    error.value = '请生成并确认每个所选类型的脚本；资料变化后需要重新确认'
     return
   }
   const totalReferences = images.value.length + modelImages.value.length
@@ -660,32 +536,31 @@ async function submit() {
     error.value = `当前模型最多支持${limit}张参考图（含模特），请减少商品图或更换模型`
     return
   }
-  if (!pendingDrafts.value.length) {
-    error.value = '这些脚本已提交，可在右侧查看。重新生成或编辑脚本后可再次创作。'
-    return
-  }
-  const batch = pendingDrafts.value.map((draft) => ({ draft, body: requestFor(draft) }))
+  const body = requestFor()
+  const payload = JSON.stringify(body)
+  if (!lastSubmission.value || lastSubmission.value.payload !== payload)
+    lastSubmission.value = { payload, key: crypto.randomUUID() }
   submitting.value = true
+  submitProgress.value = '正在创建任务…'
   error.value = ''
-  let succeeded = 0
   try {
-    for (let i = 0; i < batch.length; i++) {
-      const { draft, body } = batch[i],
-        payload = JSON.stringify(body)
-      if (payload !== draft.payload || !draft.submitKey) {
-        draft.payload = payload
-        draft.submitKey = crypto.randomUUID()
-        draft.taskId = undefined
-      }
-      submitProgress.value = `正在提交 ${i + 1} / ${batch.length} · ${draft.label}`
-      draft.taskId = await createFilm({ ...body, submitKey: draft.submitKey })
-      succeeded++
-    }
-    message.success(`已提交${succeeded}条视频生成`)
+    const receipt = await createFilm({ ...body, submitKey: lastSubmission.value.key })
+    if (!disposed)
+      tasks.value = [
+        {
+          ...receipt,
+          status: 10,
+          stage: 'QUEUED',
+          creationTitle: body.title,
+          creationLabel: fallbackTypes[body.videoType],
+          duration: body.duration,
+        },
+        ...tasks.value.filter((task) => taskKey(task) !== taskKey(receipt)),
+      ]
+    lastSubmission.value = undefined
+    message.success('任务已创建，后台正在处理')
   } catch (e: unknown) {
-    error.value = `已确认提交${succeeded}条。${explain(
-      e
-    )}；重试会跳过已提交项，并复用未确认项的请求键。`
+    error.value = `${explain(e)}；重试将复用本次请求键，避免重复提交。`
   } finally {
     submitting.value = false
     submitProgress.value = ''
@@ -695,11 +570,12 @@ async function submit() {
     }
   }
 }
+
 async function download(task: FilmTask) {
   if (action.value || !task.videoUrl) return
-  action.value = `download-${task.id}`
+  action.value = `download-${taskKey(task)}`
   try {
-    await downloadStudioFile(task.videoUrl, `商品短片-${task.id}.mp4`)
+    await downloadStudioFile(task.videoUrl, `商品短片-${task.taskId}.mp4`)
   } catch (e: unknown) {
     error.value = explain(e)
   } finally {
@@ -715,28 +591,10 @@ function paintThumb(event: Event) {
     /* 点击后仍可打开播放器。 */
   }
 }
-async function save(id: number) {
-  if (action.value) return
-  action.value = `save-${id}`
+async function remove(task: FilmTask) {
   try {
-    await saveFilm(id)
-    message.success('已存入资产库')
-  } catch (e: unknown) {
-    error.value = explain(e)
-  } finally {
-    action.value = ''
-  }
-}
-async function remove(id: number) {
-  try {
-    await deleteFilm(id)
-    for (const draft of Object.values(drafts.value))
-      if (draft.taskId === id) {
-        draft.taskId = undefined
-        draft.submitKey = ''
-        draft.payload = ''
-      }
-    if (selected.value?.id === id) selected.value = undefined
+    await deleteFilm(task)
+    if (selected.value && taskKey(selected.value) === taskKey(task)) selected.value = undefined
     await refresh()
   } catch (e: unknown) {
     error.value = explain(e)
@@ -812,9 +670,6 @@ onBeforeUnmount(() => {
     bottom: 0;
     z-index: 2;
   }
-  .film-empty {
-    min-height: 280px;
-  }
 }
 .film-types {
   display: grid;
@@ -840,19 +695,6 @@ onBeforeUnmount(() => {
 .film-type--selected {
   border-color: var(--color-ink-primary);
   background: var(--color-surface-2);
-}
-.film-script-card {
-  margin-top: 18px;
-  > label {
-    display: block;
-    margin-bottom: 8px;
-    font-weight: 600;
-  }
-}
-.film-script-warning {
-  color: var(--color-ink-secondary);
-  font-size: 12px;
-  line-height: 1.6;
 }
 .film-control {
   width: 100%;
@@ -984,28 +826,40 @@ onBeforeUnmount(() => {
     font-size: 11px;
   }
 }
-.film-empty {
+.film-results-scroll--examples {
   display: grid;
-  justify-items: center;
+  place-items: center;
   align-content: center;
-  min-height: 100%;
-  padding: 36px;
-  text-align: center;
-  color: var(--color-ink-secondary);
-  > .anticon {
-    font-size: 46px;
-    margin-bottom: 16px;
+  container-type: size;
+}
+.film-examples {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  width: min(100%, 760px, calc((100vh - 220px) * 1.125));
+  width: min(100%, 760px, calc((100cqh - 44px) * 1.125 + 68px));
+  padding: 16px;
+  border-radius: 24px;
+  background: var(--color-surface-1);
+}
+.film-example {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  aspect-ratio: 9 / 16;
+  object-fit: cover;
+  border-radius: 12px;
+  background: var(--color-surface-1);
+  outline-offset: 3px;
+}
+@media (max-width: 960px), (max-height: 600px) {
+  .film-results-scroll--examples {
+    container-type: normal;
   }
-  h3 {
-    color: var(--color-ink-primary);
-    font-size: 22px;
-  }
-  p {
-    max-width: 260px;
-    line-height: 1.8;
-  }
-  > span {
-    font-size: 12px;
+  .film-examples {
+    width: min(100%, 680px, calc((100vh - 100px) * 1.125));
   }
 }
 .film-task-list {

@@ -30,7 +30,7 @@ import { useToast } from '@/composables/useToast'
 import StudioReferences from './StudioReferences.vue'
 import StudioParams from './StudioParams.vue'
 interface Props {
-  work: StudioWork
+  work: Omit<StudioWork, 'id'>
   sourceVideoUrl?: string
 }
 const props = defineProps<Props>()

@@ -19,15 +19,17 @@ defineProps<Props>()
   width: 100%;
   max-width: var(--layout-content-width);
   min-width: 0;
-  padding: 20px 16px;
+  padding: 20px;
+  border-radius: var(--radius-panel);
+  // background: var(--color-surface-0);
 
-  @media (min-width: 768px) {
-    padding: 24px;
-  }
+  // @media (min-width: 768px) {
+  //   padding: 24px 16px;
+  // }
 
-  @media (min-width: 1024px) {
-    padding: 32px;
-  }
+  // @media (min-width: 1024px) {
+  //   padding: 32px 16px;
+  // }
 
   &--flush {
     height: 100%;
@@ -39,7 +41,6 @@ defineProps<Props>()
     @media (max-width: 960px) {
       height: auto;
       min-height: 100%;
-      overflow: visible;
     }
   }
 }

@@ -343,7 +343,7 @@
 // 资产库页面采用独立缩略图，素材选择弹窗保留原有布局。
 .asset-library.asset-library--tiles {
   border: 0;
-  border-radius: 0;
+  border-radius: var(--radius-panel);
   .asset-library__grid {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 156px), 156px));
     gap: 20px 16px;

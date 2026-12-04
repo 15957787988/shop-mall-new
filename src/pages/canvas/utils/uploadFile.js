@@ -2,7 +2,7 @@ import http from '@/service/http'
 
 /** 画布统一文件上传 — 走 /admin-api/infra/file/upload */
 export async function uploadCanvasFile(file) {
-  if (file.size > 500 * 1024 * 1024) throw new Error('单个文件不能超过 500MB')
+  if (file.size > 50 * 1024 * 1024) throw new Error('单个文件不能超过 50MB')
   const formData = new FormData()
   formData.append('file', file)
   const projectId = new URLSearchParams(window.location.search).get('projectId')
