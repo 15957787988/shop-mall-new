@@ -1,5 +1,5 @@
 <template>
-  <PageContainer flush>
+  <PageContainer flush class-name="replicate-page">
     <div class="replicate studio--gallery studio-video-results">
       <div class="replicate__layout">
         <section class="replicate__card replicate__materials">
@@ -8,9 +8,10 @@
               <h2>参考素材</h2>
               <span>未替换的内容沿用原片</span>
             </div>
-            <fieldset :disabled="formLocked">
+            <fieldset :disabled="formLocked" class="replicate__video-section">
               <legend>原视频 <span class="replicate__required">必填</span></legend>
               <UploadFile
+                v-if="!materials.videoUrl"
                 :model-value="videos"
                 drag
                 :limit="1"
@@ -19,14 +20,20 @@
                 accept="video/mp4,video/quicktime,.mp4,.mov"
                 :is-show-tip="false"
                 @update:model-value="updateVideos"
-              >
-                <div class="replicate__video-drop">
-                  <VideoCameraOutlined /><strong>{{
-                    materials.videoUrl ? '参考视频已上传' : '点击或拖拽上传视频'
-                  }}</strong
-                  ><span>MP4 / MOV · 最大 50MB · 仅用于豆包反推，不限制原片时长</span>
-                </div>
-              </UploadFile>
+              />
+              <div v-else class="replicate__video-preview">
+                <ReferenceVideoPreview :src="materials.videoUrl" class="replicate__video-player" />
+                <button
+                  v-if="!formLocked"
+                  type="button"
+                  class="replicate__video-remove"
+                  aria-label="删除参考视频"
+                  title="删除并重新上传"
+                  @click="materials.videoUrl = ''"
+                >
+                  <CloseOutlined />
+                </button>
+              </div>
             </fieldset>
             <div class="replicate__section-heading replicate__optional-heading">
               <h3>替换参考图</h3>
@@ -142,7 +149,7 @@
                     @update:model-value="updateAudios"
                   >
                     <div class="replicate__video-drop">
-                      <SoundOutlined /><strong>点击或拖拽上传音频</strong>
+                      <SoundOutlined /><strong>上传音频</strong>
                       <span>MP3 / WAV · 单段小于 15MB</span>
                     </div>
                   </UploadFile>
@@ -208,20 +215,20 @@
                     @loadedmetadata="paintThumb"
                   />
                   <span class="studio__play" aria-hidden="true" />
-                  <span v-if="workFor(task).duration" class="studio__duration-badge">{{ workFor(task).duration }}s</span>
+                  <span v-if="workFor(task).duration" class="studio__duration-badge"
+                    >{{ workFor(task).duration }}s</span
+                  >
                 </button>
                 <span v-else class="studio__media-wait">{{ taskDescription(task) }}</span>
               </div>
-              <div class="studio__actions media-actions">
+              <div v-if="!pendingStatuses.has(task.status)" class="studio__actions media-actions">
                 <button
                   type="button"
                   class="studio__action media-action"
                   title="下载"
                   aria-label="下载"
                   :disabled="
-                    pendingStatuses.has(task.status) ||
-                    !task.resultUrl ||
-                    downloadingId === task.id
+                    pendingStatuses.has(task.status) || !task.resultUrl || downloadingId === task.id
                   "
                   @click="handleDownload(task)"
                 >
@@ -261,10 +268,23 @@
         <div class="studio-preview__stage">
           <video :src="previewTask.resultUrl || ''" controls autoplay playsinline />
           <div class="studio-preview__bar media-actions">
-            <button class="media-action" aria-label="下载" title="下载" type="button" :disabled="!previewTask.resultUrl || downloadingId === previewTask.id" @click="handleDownload(previewTask)"><DownloadOutlined />下载</button>
+            <button
+              class="media-action"
+              aria-label="下载"
+              title="下载"
+              type="button"
+              :disabled="!previewTask.resultUrl || downloadingId === previewTask.id"
+              @click="handleDownload(previewTask)"
+            >
+              <DownloadOutlined />下载
+            </button>
           </div>
         </div>
-        <StudioPromptDetails v-if="previewWork" :work="previewWork" :source-video-url="previewTask.sourceVideoUrl" />
+        <StudioPromptDetails
+          v-if="previewWork"
+          :work="previewWork"
+          :source-video-url="previewTask.sourceVideoUrl"
+        />
       </div>
     </Modal>
   </PageContainer>
@@ -279,16 +299,18 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { Button, Input, Modal, Select, Slider } from 'ant-design-vue'
 import {
+  CloseOutlined,
   DeleteOutlined,
   DownloadOutlined,
+  PlusOutlined,
   SoundOutlined,
-  VideoCameraOutlined,
   ThunderboltOutlined,
 } from '@ant-design/icons-vue'
 import type { UploadProps } from 'ant-design-vue'
 import PageContainer from '@/components/ui/PageContainer.vue'
 import UploadFile from '@/components/UploadFile/src/UploadFile.vue'
 import ImageUpload from '@/components/UploadFile/src/ImageUpload.vue'
+import ReferenceVideoPreview from '@/components/studio/ReferenceVideoPreview.vue'
 import { useAuth } from '@/composables/useAuth'
 import {
   createReplicateTask,
@@ -420,7 +442,7 @@ const canAnalyze = computed(
     estimatedPoints.value !== null &&
     !materialsError.value
 )
-watch(modelId, () => {
+function syncModelDefaults() {
   aspect.value = ratioOptions.value[0]?.value || ''
   resolution.value = resolutionOptions.value[0]?.value || ''
   duration.value = Math.max(durationMin.value, Math.min(durationMax.value, duration.value))
@@ -428,19 +450,28 @@ watch(modelId, () => {
     refAudios.value = refAudios.value.slice(0, maxAudios.value)
     addToast('已按新模型的音频数量限制调整参考音频', 'info')
   }
-})
-onMounted(async () => {
-  const referenceAsset = useRoute().query.referenceAsset
-  if (typeof referenceAsset === 'string' && /^https?:\/\//.test(referenceAsset)) materials.videoUrl = referenceAsset
-  void fetchHistory()
+}
+watch(modelId, syncModelDefaults)
+async function loadModels() {
   modelsLoading.value = true
   try {
     models.value = await loadStudioModels('video')
+    if (!models.value.some((item) => item.id === modelId.value && !item.disabled)) {
+      modelId.value = models.value.find((item) => !item.disabled)?.id
+    }
+    syncModelDefaults()
   } catch (e: unknown) {
     error.value = e instanceof Error ? e.message : '模型加载失败'
   } finally {
     modelsLoading.value = false
   }
+}
+onMounted(async () => {
+  const referenceAsset = useRoute().query.referenceAsset
+  if (typeof referenceAsset === 'string' && /^https?:\/\//.test(referenceAsset))
+    materials.videoUrl = referenceAsset
+  void fetchHistory()
+  await loadModels()
 })
 const statusLabels: Record<ReplicateTask['status'], string> = {
   QUEUED: '排队中',
@@ -513,7 +544,10 @@ watch([isLoggedIn, sessionVersion], ([loggedIn]) => {
   total.value = 0
   selectedId.value = undefined
   historyError.value = ''
-  if (loggedIn) void fetchHistory()
+  if (loggedIn) {
+    void fetchHistory()
+    if (!models.value.length) void loadModels()
+  }
 })
 onBeforeUnmount(() => {
   disposed = true
@@ -559,7 +593,7 @@ async function loadWorks(rows: ReplicateTask[], currentSession: number) {
   )
 }
 function taskDescription(task: ReplicateTask) {
-  if (pendingStatuses.has(task.status)) return `${statusLabels[task.status]}，任务在后台继续执行`
+  if (pendingStatuses.has(task.status)) return '进行中'
   if (task.status === 'ANALYSIS_DONE') return '这是旧版反推记录，没有关联的视频生成任务'
   return task.status === 'FAILED' ? '复刻失败，请查看失败原因' : '结果待核对，请查看任务说明'
 }

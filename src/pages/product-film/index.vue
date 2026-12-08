@@ -463,15 +463,8 @@ const pointsText = computed(() =>
       : Math.round(points.value * selectedTypes.value.length * 1000) / 1000
   )
 )
-function taskProgress(task: FilmTask) {
-  const phases: Record<string, string> = {
-    QUEUED: '任务已排队，可离开页面稍后查看',
-    PLANNING: '正在规划脚本，可离开页面稍后查看',
-    REVIEWING: '正在评审脚本，可离开页面稍后查看',
-    READY: '脚本已通过，等待提交视频',
-    SUBMITTING: '正在提交视频生成',
-  }
-  return phases[task.stage || ''] || '模型正在生成视频，可离开页面稍后查看'
+function taskProgress(_task: FilmTask) {
+  return '进行中'
 }
 const isPending = (task: FilmTask) => [0, 10, 11, 12].includes(task.status)
 const explain = (e: unknown) => (e instanceof Error ? e.message : '操作失败，请重试')

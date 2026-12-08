@@ -185,7 +185,7 @@
                 class="audio-task__pending"
                 role="status"
               >
-                <LoadingOutlined />正在制作，离开页面后仍可继续查看
+                <LoadingOutlined />进行中
               </div>
               <footer class="audio-task__actions media-actions">
                 <time>{{ formatTime(task.createdAt) }}</time>

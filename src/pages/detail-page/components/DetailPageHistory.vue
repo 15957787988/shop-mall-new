@@ -56,12 +56,12 @@
           <div class="result-tile__title">
             <strong>{{ work.creationTitle || work.creationLabel || work.modelName || work.model || '创作作品' }}</strong
             ><span :class="['result-tile__state', { failed: work.status === 30 }]">{{
-              pending(work) ? '处理中' : work.status === 20 ? '已完成' : '失败'
+              pending(work) ? '进行中' : work.status === 20 ? '已完成' : '失败'
             }}</span>
           </div>
           <p class="result-tile__date">{{ formatTime(work.createTime) }} · #{{ work.id }}</p>
           <p v-if="work.errorMessage" class="result-tile__error">{{ work.errorMessage }}</p>
-          <div class="result-tile__actions media-actions">
+          <div v-if="!pending(work)" class="result-tile__actions media-actions">
             <button class="media-action" aria-label="下载" title="下载"
               type="button"
               :disabled="pending(work) || !src(work) || downloading === work.id"

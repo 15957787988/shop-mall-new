@@ -38,6 +38,7 @@ defineProps<Props>()
     overflow: hidden;
     max-width: none;
     padding: 0;
+    border-radius: 0;
     @media (max-width: 960px) {
       height: auto;
       min-height: 100%;

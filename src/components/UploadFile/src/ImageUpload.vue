@@ -49,9 +49,8 @@
           <CloseOutlined />
         </button>
       </div>
-      <button v-if="canUpload" type="button" class="image-upload__add" @click="triggerSelect">
-        <UploadOutlined />
-        <span>{{ drag && dragging ? '松开添加' : '添加' }}</span>
+      <button v-if="canUpload" type="button" class="image-upload__add" aria-label="添加图片" @click="triggerSelect">
+        <PlusOutlined />
       </button>
     </div>
 
@@ -59,26 +58,19 @@
       <div class="image-upload__empty-icon">
         <PlusOutlined />
       </div>
-      <div class="image-upload__empty-title">{{
+      <!-- <div class="image-upload__empty-title">{{
         drag ? (dragging ? '松开上传' : '点击或拖拽上传') : '上传图片'
-      }}</div>
+      }}</div> -->
       <div class="image-upload__empty-desc">{{ emptyDesc || `同一产品，最多${maxCount}张` }}</div>
     </button>
 
     <MediaSourceDialog
-
       v-model:open="sourceOpen"
-
       :kinds="['image']"
-
       :max-count="remainingCount"
-
       :exclude-urls="images.map((item) => item.url)"
-
       @local="selectLocal"
-
       @select="selectAssets"
-
     />
 
     <Modal
@@ -190,7 +182,10 @@ const previewVisible = ref(false)
 const previewIndex = ref(0)
 const previewSrc = computed(() => images.value[previewIndex.value]?.previewUrl ?? '')
 
-watch(() => images.value.some((image) => image.uploading), (uploading) => emit('uploadingChange', uploading))
+watch(
+  () => images.value.some((image) => image.uploading),
+  (uploading) => emit('uploadingChange', uploading)
+)
 
 const canUpload = computed(() => images.value.length < props.maxCount)
 const remainingCount = computed(() => Math.max(0, props.maxCount - images.value.length))
@@ -423,8 +418,7 @@ function handlePrimaryClick(index: number, url: string) {
   &.is-dragging {
     .image-upload__empty,
     .image-upload__add {
-      border-color: var(--color-creative-violet);
-      background: var(--color-accent-soft);
+      background: var(--color-surface-2);
     }
   }
 
@@ -570,11 +564,11 @@ function handlePrimaryClick(index: number, url: string) {
     align-items: center;
     justify-content: center;
     gap: 4px;
-    border: 2px dashed var(--color-border-whisper);
-    border-radius: 8px;
-    background: transparent;
-    font-size: 10px;
-    color: var(--color-ink-muted);
+    border: 0;
+    border-radius: 12px;
+    background: var(--color-surface-1);
+    font-size: 24px;
+    color: var(--color-ink-secondary);
     cursor: pointer;
     transition: all 0.2s;
 

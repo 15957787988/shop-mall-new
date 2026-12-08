@@ -114,9 +114,7 @@
                 >
                   <img :src="imageSrc(item)" alt="生成结果" />
                 </button>
-                <span v-else-if="isPending(item)" class="studio__media-wait"
-                  >生成中{{ item.progress ? ` ${item.progress}` : '' }}</span
-                >
+                <span v-else-if="isPending(item)" class="studio__media-wait">进行中</span>
                 <span v-else class="studio__media-wait">{{
                   item.status === 30 ? '生成失败' : '结果暂不可用'
                 }}</span>
@@ -189,7 +187,7 @@ import ReferencePrompt from '@/components/studio/ReferencePrompt.vue'
 import CreationStarter from '@/components/studio/CreationStarter.vue'
 import AutoLoadMore from '@/components/ui/AutoLoadMore.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import {
   PictureOutlined,
   DeleteOutlined,
@@ -222,6 +220,7 @@ const modelsLoading = ref(true)
 const modelsError = ref('')
 const modelId = ref<number>()
 const route = useRoute()
+const router = useRouter()
 const promptEditor = ref<InstanceType<typeof ReferencePrompt>>()
 async function useExamplePrompt(text: string) {
   prompt.value = text
@@ -340,8 +339,28 @@ async function loadModels() {
   modelsError.value = ''
   try {
     models.value = await loadStudioModels('image')
-    modelId.value = models.value[0]?.id
+    const qModelId = Number(route.query.modelId)
+    const matchedModel = models.value.find((item) => item.id === qModelId && !item.disabled)
+    modelId.value = matchedModel ? matchedModel.id : models.value[0]?.id
+    await nextTick()
     syncModelFields()
+    const qRatio = typeof route.query.ratio === 'string' ? route.query.ratio : ''
+    if (qRatio && ratioOptions.value.some((item) => item.value === qRatio)) aspect.value = qRatio
+    const qRes = typeof route.query.resolution === 'string' ? route.query.resolution : ''
+    if (qRes) {
+      const matchedRes = resolutionOptions.value.find(
+        (item) => item.value.toLowerCase() === qRes.toLowerCase()
+      )
+      if (matchedRes) resolution.value = matchedRes.value
+    }
+    const qFmt = typeof route.query.outputFormat === 'string' ? route.query.outputFormat.toLowerCase() : ''
+    if (qFmt && outputFormatOptions.value.some((item) => item.value === qFmt)) outputFormat.value = qFmt
+    if (route.query.autoGenerate === '1') {
+      const nextQuery = { ...route.query }
+      delete nextQuery.autoGenerate
+      void router.replace({ query: nextQuery })
+      if (canSubmit.value) void handleGenerate()
+    }
   } catch (error: unknown) {
     models.value = []
     const msg = error instanceof Error ? error.message : '模型加载失败'

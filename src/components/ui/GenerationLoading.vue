@@ -9,7 +9,7 @@
 interface Props {
   label?: string
 }
-withDefaults(defineProps<Props>(), { label: '正在生成…' })
+withDefaults(defineProps<Props>(), { label: '进行中' })
 </script>
 
 <style scoped lang="scss">

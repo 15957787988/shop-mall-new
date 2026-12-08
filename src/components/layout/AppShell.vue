@@ -3,26 +3,40 @@
     <div class="app-shell__main">
       <TopBar
         v-if="!isCanvasEditor"
-        :unread-count="0"
         :is-logged-in="isLoggedIn"
         :user-info="userInfo"
         :on-point-detail-click="openPointDetail"
+        :on-buy-points-click="openPointsPurchase"
         :on-vip-click="openVip"
-        :on-message-click="() => (messageOpen = true)"
         :on-login-click="openLogin"
         :on-logout-click="handleLogout"
       />
 
-      <main :class="['app-shell__content', { 'app-shell__content--workspace': isToolWorkspace, 'app-shell__content--canvas': isCanvasEditor, 'app-shell__content--gallery': isCanvasIndex }]">
+      <main
+        :class="[
+          'app-shell__content',
+          {
+            'app-shell__content--workspace': isToolWorkspace,
+            'app-shell__content--canvas': isCanvasEditor,
+            'app-shell__content--gallery': isCanvasIndex,
+          },
+        ]"
+      >
         <slot />
         <SiteFooter v-if="showFooter && showPageFooter" />
+        <footer
+          v-if="showFooter && !isCanvasEditor && !isToolWorkspace && !isCanvasIndex"
+          class="app-shell__filing"
+        >
+          <a
+            href="https://beian.miit.gov.cn/#/Integrated/index"
+            target="_blank"
+            rel="noopener noreferrer"
+            >鄂ICP备2026071562号-1</a
+          >
+        </footer>
       </main>
     </div>
-
-    <ShellOverlays
-      :message-open="messageOpen"
-      :on-message-close="() => (messageOpen = false)"
-    />
 
     <PointDetailModal
       :open="pointDetailOpen"
@@ -53,7 +67,6 @@ import { ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import TopBar from '@/components/layout/TopBar.vue'
 import SiteFooter from '@/components/layout/SiteFooter.vue'
-import ShellOverlays from '@/components/features/ShellOverlays.vue'
 import LoginModal from '@/components/features/LoginModal.vue'
 import PointDetailModal from '@/components/features/PointDetailModal.vue'
 import VipModal from '@/components/features/VipModal.vue'
@@ -67,14 +80,14 @@ withDefaults(
   }>(),
   {
     showFooter: true,
-  },
+  }
 )
 
 useLiveMemberInfo()
 
 const route = useRoute()
 const hideFooterOnToolPage = computed(
-  () => !!route.meta.creationWorkspace || route.path.startsWith('/tools/'),
+  () => !!route.meta.creationWorkspace || route.path.startsWith('/tools/')
 )
 const isToolWorkspace = computed(() => hideFooterOnToolPage.value)
 const showPageFooter = computed(() => ['/pricing', '/team', '/templates'].includes(route.path))
@@ -92,7 +105,6 @@ const {
   userInfo,
 } = useAuth()
 
-const messageOpen = ref(false)
 const pointDetailOpen = ref(false)
 const vipOpen = ref(false)
 const pointsPurchaseOpen = ref(false)
@@ -118,8 +130,10 @@ function openVip() {
 }
 
 function openPointsPurchase() {
-  vipOpen.value = false
-  pointsPurchaseOpen.value = true
+  requireLogin(() => {
+    vipOpen.value = false
+    pointsPurchaseOpen.value = true
+  })
 }
 
 async function refreshUserPoint() {
@@ -170,8 +184,29 @@ async function handleLogout() {
       background-size: 22px 22px;
     }
   }
+  &__filing {
+    flex-shrink: 0;
+    padding: 8px 16px;
+    background: var(--color-surface-1);
+    text-align: center;
+    font-size: 12px;
+    line-height: 1.5;
+    a {
+      color: var(--color-ink-secondary);
+      text-decoration: none;
+      &:hover {
+        text-decoration: underline;
+      }
+      &:focus-visible {
+        outline: 2px solid var(--color-workbench-blue);
+        outline-offset: 3px;
+      }
+    }
+  }
 }
 @media (max-width: 960px), (max-height: 600px) {
-  .app-shell__content--workspace { overflow-y: auto; }
+  .app-shell__content--workspace {
+    overflow-y: auto;
+  }
 }
 </style>

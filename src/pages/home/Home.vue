@@ -21,7 +21,7 @@
           <div class="home-composer__body">
             <router-link
               class="home-composer__upload"
-              :to="{ path: mode, query: draft.trim() ? { prompt: draft.trim() } : {} }"
+              :to="{ path: mode, query: buildTargetQuery(false) }"
               aria-label="添加商品素材"
               title="添加商品素材"
               ><PlusOutlined
@@ -35,12 +35,72 @@
             />
           </div>
           <div class="home-composer__footer">
-            <router-link
-              class="home-composer__material-link"
-              :to="{ path: mode, query: draft.trim() ? { prompt: draft.trim() } : {} }"
-              >添加商品素材<ArrowRightOutlined
-            /></router-link>
-            <button type="submit">开始创作<ArrowRightOutlined /></button>
+            <div class="home-composer__pills">
+              <Popover v-model:open="modelPopOpen" trigger="click" placement="bottomLeft" :overlay-inner-style="{ padding: '6px' }">
+                <template #content>
+                  <div class="home-composer__pop-list">
+                    <button
+                      v-for="m in activeModels"
+                      :key="m.id"
+                      type="button"
+                      class="home-composer__pop-item"
+                      :class="{ active: m.id === selectedModelId, disabled: m.disabled }"
+                      :disabled="m.disabled === true"
+                      @click="selectModel(m.id)"
+                    >
+                      <span>{{ m.name }}</span>
+                      <CheckOutlined v-if="m.id === selectedModelId" />
+                    </button>
+                  </div>
+                </template>
+                <button type="button" class="home-composer__pill">
+                  <ApertureIcon />
+                  <span>{{ selectedModelName }}</span>
+                  <DownOutlined class="home-composer__chevron" />
+                </button>
+              </Popover>
+              <Popover v-model:open="paramsPopOpen" trigger="click" placement="bottomLeft" :overlay-inner-style="{ padding: '16px', width: '380px', borderRadius: '16px' }">
+                <template #content>
+                  <div class="home-composer__params-pop">
+                    <div v-if="mode === '/image'" class="home-composer__param-row">
+                      <span class="home-composer__param-label">输出格式</span>
+                      <div class="home-composer__segmented">
+                        <button v-for="fmt in ['PNG', 'JPEG', 'WEBP']" :key="fmt" type="button" :class="{ active: imageFormat === fmt }" @click="imageFormat = fmt">{{ fmt }}</button>
+                      </div>
+                    </div>
+                    <div class="home-composer__param-row">
+                      <span class="home-composer__param-label">比例</span>
+                      <div class="home-composer__ratio-grid">
+                        <button v-for="r in ratioOptions" :key="r" type="button" class="home-composer__ratio-item" :class="{ active: ratio === r }" @click="ratio = r">
+                          <span class="home-composer__ratio-box" :style="ratioBoxStyle(r)" aria-hidden="true" />
+                          <span class="home-composer__ratio-text">{{ r }}</span>
+                        </button>
+                      </div>
+                    </div>
+                    <div v-if="resolutionOptions.length" class="home-composer__param-row">
+                      <span class="home-composer__param-label">清晰度</span>
+                      <div class="home-composer__segmented">
+                        <button v-for="res in resolutionOptions" :key="res" type="button" :class="{ active: resolution === res }" @click="resolution = res">{{ res }}</button>
+                      </div>
+                    </div>
+                    <div v-if="mode === '/product-video'" class="home-composer__param-row">
+                      <span class="home-composer__param-label">时长</span>
+                      <div class="home-composer__segmented">
+                        <button v-for="d in [5, 10, 15]" :key="d" type="button" :class="{ active: duration === d }" @click="duration = d">{{ d }}s</button>
+                      </div>
+                    </div>
+                  </div>
+                </template>
+                <button type="button" class="home-composer__pill">
+                  <span>{{ paramsSummary }}</span>
+                  <DownOutlined class="home-composer__chevron" />
+                </button>
+              </Popover>
+            </div>
+            <button type="submit" class="home-composer__submit" :class="{ 'is-ready': Boolean(draft.trim()) }">
+              <SparklesIcon />
+              <span>{{ submitPointsLabel }}</span>
+            </button>
           </div>
         </form>
       </div>
@@ -58,12 +118,13 @@
 </template>
 <script setup lang="ts">
 import { imageAssetUrl } from '@/lib/image-assets'
-import { ref } from 'vue'
+import { computed, defineComponent, h, onMounted, ref, watch } from 'vue'
+import { Popover } from 'ant-design-vue'
 import HomeShowcases from './HomeShowcases.vue'
 import { useRouter } from 'vue-router'
 import {
-  ArrowRightOutlined,
-  CopyOutlined,
+  CheckOutlined,
+  DownOutlined,
   PlusOutlined,
   PictureOutlined,
   VideoCameraOutlined,
@@ -73,13 +134,84 @@ import {
 } from '@ant-design/icons-vue'
 import ToolCatalog from '@/components/tools/ToolCatalog.vue'
 import HomeExplore from './HomeExplore.vue'
+import { useAuth } from '@/composables/useAuth'
+import { CommonModelType, fetchCommonAiModels, type CommonAiModelItem } from '@/service/api/ai-model'
+import { estimateModelPoints } from '@/lib/modelPricing'
+const ApertureIcon = defineComponent({
+  render: () => h('svg', { viewBox: '0 0 24 24', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8 }, [
+    h('circle', { cx: 12, cy: 12, r: 9 }),
+    h('path', { d: 'M14.31 8l5.74 9.94M9.69 8h11.48M7.38 12l5.74-9.94M9.69 16L3.95 6.06M14.31 16H2.83M16.62 12l-5.74 9.94' }),
+  ]),
+})
+const SparklesIcon = defineComponent({
+  render: () => h('svg', { viewBox: '0 0 24 24', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, [
+    h('path', { d: 'M11 3l1.6 4.4L17 9l-4.4 1.6L11 15l-1.6-4.4L5 9l4.4-1.6L11 3z' }),
+    h('path', { d: 'M18.5 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z' }),
+  ]),
+})
 const router = useRouter()
+const { isLoggedIn } = useAuth()
 const draft = ref('')
 const mode = ref('/image')
+const modelPopOpen = ref(false)
+const paramsPopOpen = ref(false)
+const imageModels = ref<CommonAiModelItem[]>([])
+const videoModels = ref<CommonAiModelItem[]>([])
+const selectedModelId = ref<number>()
+const imageFormat = ref('PNG')
+const ratio = ref('16:9')
+const resolution = ref('1K')
+const duration = ref(5)
+const FALLBACK_IMAGE_MODELS: CommonAiModelItem[] = [{ id: -1, name: 'GPT Image 2.6 Sunburst', ratio: ['1:1', '16:9', '9:16', '3:4', '4:3'], resolution: ['1K', '2K'] }]
+const FALLBACK_VIDEO_MODELS: CommonAiModelItem[] = [{ id: -2, name: 'Seedance 2.0', ratio: ['16:9', '9:16', '1:1'], resolution: ['720p', '1080p'] }]
+const activeModels = computed(() => {
+  const list = mode.value === '/product-video' ? videoModels.value : imageModels.value
+  return list.length ? list : mode.value === '/product-video' ? FALLBACK_VIDEO_MODELS : FALLBACK_IMAGE_MODELS
+})
+const currentModel = computed(() => activeModels.value.find((m) => m.id === selectedModelId.value) || activeModels.value[0])
+const selectedModelName = computed(() => currentModel.value?.name || '选择模型')
+const ratioOptions = computed(() => (currentModel.value?.ratio?.length ? currentModel.value.ratio : ['1:1', '16:9', '9:16']))
+const resolutionOptions = computed(() => currentModel.value?.resolution?.length ? currentModel.value.resolution : mode.value === '/product-video' ? ['720p', '1080p'] : ['1K', '2K'])
+const paramsSummary = computed(() => mode.value === '/image' ? `${imageFormat.value} · ${ratio.value} · ${resolution.value} ` : `${ratio.value} · ${resolution.value} · ${duration.value}s `)
+const submitPointsLabel = computed(() => {
+  const unit = estimateModelPoints(currentModel.value, { resolution: resolution.value, ratio: ratio.value, duration: duration.value, imageCount: 0, referenceVideo: false, generateAudio: true })
+  if (unit !== null && unit > 0) return String(Math.round(unit * 100) / 100)
+  return mode.value === '/image' ? '60' : '120'
+})
+function syncDefaultSelections() {
+  const first = activeModels.value.find((m) => !m.disabled) || activeModels.value[0]
+  selectedModelId.value = first?.id
+  ratio.value = ratioOptions.value.includes('16:9') ? '16:9' : ratioOptions.value[0] || '1:1'
+  resolution.value = resolutionOptions.value[0] || (mode.value === '/product-video' ? '720p' : '1K')
+}
+function ratioBoxStyle(r: string) {
+  const [w, h] = r.split(':').map(Number)
+  if (!w || !h) return { width: '14px', height: '14px' }
+  const max = 16
+  const scale = w >= h ? max / w : max / h
+  return { width: `${Math.max(6, Math.round(w * scale))}px`, height: `${Math.max(6, Math.round(h * scale))}px` }
+}
+function selectModel(id: number) {
+  selectedModelId.value = id
+  modelPopOpen.value = false
+  if (!ratioOptions.value.includes(ratio.value)) ratio.value = ratioOptions.value[0] || '1:1'
+  if (resolutionOptions.value.length && !resolutionOptions.value.includes(resolution.value)) resolution.value = resolutionOptions.value[0]
+}
+async function loadComposerModels() {
+  if (!isLoggedIn.value) return
+  try {
+    const [imgs, vids] = await Promise.all([fetchCommonAiModels(CommonModelType.IMAGE), fetchCommonAiModels(CommonModelType.VIDEO, undefined, true)])
+    imageModels.value = imgs || []
+    videoModels.value = vids || []
+    syncDefaultSelections()
+  } catch {}
+}
+watch(mode, syncDefaultSelections)
+watch(isLoggedIn, (loggedIn) => { if (loggedIn) void loadComposerModels() })
+onMounted(() => { syncDefaultSelections(); void loadComposerModels() })
 const modes = [
   { label: '图片创作', path: '/image', icon: PictureOutlined },
   { label: '视频创作', path: '/product-video', icon: VideoCameraOutlined },
-  { label: '图片复刻', path: '/image-remix', icon: CopyOutlined },
 ]
 const shortcuts = [
   { label: '链接解析', path: '/media-parser', icon: LinkOutlined },
@@ -92,8 +224,19 @@ const toolImages: Record<string, string> = {
   'virtual-try-on': imageAssetUrl('creation-demo/wear.png'),
   'fashion-set': imageAssetUrl('creation-demo/fashion.png'),
 }
+function buildTargetQuery(autoGenerate: boolean): Record<string, string> {
+  const q: Record<string, string> = {}
+  if (draft.value.trim()) q.prompt = draft.value.trim()
+  if (selectedModelId.value && selectedModelId.value > 0) q.modelId = String(selectedModelId.value)
+  if (ratio.value) q.ratio = ratio.value
+  if (resolution.value) q.resolution = resolution.value
+  if (mode.value === '/image' && imageFormat.value) q.outputFormat = imageFormat.value.toLowerCase()
+  if (mode.value === '/product-video' && duration.value) q.duration = String(duration.value)
+  if (autoGenerate && draft.value.trim()) q.autoGenerate = '1'
+  return q
+}
 function startCreation() {
-  router.push({ path: mode.value, query: draft.value.trim() ? { prompt: draft.value.trim() } : {} })
+  router.push({ path: mode.value, query: buildTargetQuery(true) })
 }
 </script>
 <style scoped lang="scss">
@@ -107,7 +250,7 @@ function startCreation() {
   position: relative;
   isolation: isolate;
   max-inline-size: 1000px;
-  margin: 0 auto 64px;
+  margin: 0 auto 24px;
   padding-block: 32px 24px;
   text-align: center;
   animation: fade-up 0.45s var(--motion-ease) both;
@@ -200,8 +343,13 @@ function startCreation() {
     outline-offset: 4px;
   }
   @media (prefers-reduced-motion: reduce) {
-    a, &__icon { transition: none; }
-    a:hover .home-shortcuts__icon { transform: none; }
+    a,
+    &__icon {
+      transition: none;
+    }
+    a:hover .home-shortcuts__icon {
+      transform: none;
+    }
   }
 }
 .home-composer {
@@ -211,10 +359,6 @@ function startCreation() {
   border-radius: 0 28px 28px;
   background: var(--color-surface-0);
   box-shadow: var(--shadow-workbench);
-  transition: border-color 0.2s, box-shadow 0.2s;
-  &:focus-within {
-    border-color: var(--color-workbench-blue);
-  }
   &__modes {
     display: flex;
     align-items: stretch;
@@ -269,7 +413,7 @@ function startCreation() {
     place-items: center;
     flex-shrink: 0;
     inline-size: 56px;
-    block-size: 72px;
+    block-size: 56px;
     margin-block-start: 4px;
     border: 1px dashed var(--color-workbench-line);
     border-radius: 14px;
@@ -303,53 +447,26 @@ function startCreation() {
   textarea::placeholder {
     color: var(--color-ink-muted);
   }
-  &__footer {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 16px;
-    margin-block-start: 16px;
-  }
-  &__material-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-block-size: 44px;
-    padding: 8px 14px;
-    border: 1px solid var(--color-border-whisper);
-    border-radius: 999px;
-    font-size: 13px;
-    color: var(--color-ink-secondary);
-    transition: color 0.2s, border-color 0.2s;
-  }
-  &__material-link:hover {
-    color: var(--color-workbench-blue);
-    border-color: var(--color-workbench-line);
-  }
-  &__footer button {
-    display: flex;
-    align-items: center;
-    gap: 24px;
-    min-block-size: 44px;
-    padding: 10px 24px;
-    border: 0;
-    border-radius: 999px;
-    color: var(--color-on-media);
-    background: var(--color-workbench-blue);
-    font: inherit;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: filter 0.2s, transform 0.2s;
-  }
-  &__footer button:hover {
-    filter: brightness(1.08);
-    transform: translateY(-1px);
-  }
-  &__footer button:active {
-    transform: translateY(1px);
-  }
+  &__footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-block-start: 14px; }
+  &__pills { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  &__pill { display: inline-flex; align-items: center; gap: 7px; block-size: 36px; padding: 0 14px; border: 1px solid var(--color-border-whisper); border-radius: 999px; background: var(--color-surface-0); font: inherit; font-size: 13px; color: var(--color-ink-primary); cursor: pointer; transition: border-color 0.2s, background 0.2s; &:hover { border-color: var(--color-workbench-line); background: var(--color-surface-1); } }
+  &__chevron { font-size: 11px; color: var(--color-ink-tertiary); }
+  &__submit { display: inline-flex; align-items: center; gap: 6px; block-size: 36px; padding: 0 16px; border: 0; border-radius: 999px; color: var(--color-on-media); background: #8f8f8f; font: inherit; font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; cursor: pointer; transition: background 0.2s, filter 0.2s, transform 0.2s; }
+  &__submit.is-ready { background: var(--color-workbench-blue); }
+  &__submit:hover { filter: brightness(1.06); transform: translateY(-1px); }
+  &__submit:active { transform: translateY(1px); }
+  &__pop-list { display: flex; flex-direction: column; min-width: 200px; max-height: 260px; overflow-y: auto; gap: 2px; }
+  &__pop-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 13px; color: var(--color-ink-primary); text-align: left; cursor: pointer; &:hover:not(:disabled) { background: var(--color-surface-1); } &.active { color: var(--color-workbench-blue); background: var(--color-workbench-tint); font-weight: 500; } &:disabled { opacity: 0.45; cursor: not-allowed; } }
+  &__params-pop { display: flex; flex-direction: column; gap: 16px; }
+  &__param-row { display: flex; flex-direction: column; gap: 8px; }
+  &__param-label { font-size: 13px; color: #595959; }
+  &__segmented { display: flex; padding: 3px; border-radius: 10px; background: #f5f5f5; gap: 2px; button { flex: 1; height: 34px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 13px; color: #737373; cursor: pointer; transition: background 0.15s, color 0.15s; &:hover:not(.active) { color: #262626; } &.active { background: #e8e8e8; color: #141414; font-weight: 500; } } }
+  &__ratio-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+  &__ratio-item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: 62px; border: 0; border-radius: 12px; background: transparent; font: inherit; cursor: pointer; transition: background 0.15s, box-shadow 0.15s; &:hover:not(.active) { background: #f7f7f7; } &.active { background: #f3f3f3; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06); } }
+  &__ratio-box { display: block; border: 1.5px solid #8c8c8c; border-radius: 3px; box-sizing: border-box; }
+  &__ratio-item.active &__ratio-box { border-color: #141414; border-width: 1.8px; }
+  &__ratio-text { font-size: 12px; color: #737373; line-height: 1; }
+  &__ratio-item.active &__ratio-text { color: #141414; font-weight: 600; }
 }
 .workbench-home :deep(.tool-catalog header) {
   margin-block-end: 18px;
@@ -401,7 +518,7 @@ function startCreation() {
   }
   .home-composer__upload {
     inline-size: 40px;
-    block-size: 56px;
+    block-size: 40px;
     font-size: 22px;
   }
   .home-composer textarea {

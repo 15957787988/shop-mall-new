@@ -48,7 +48,7 @@
             <WarningOutlined /><span>{{ work.status === 30 ? '生成失败' : '结果暂不可用' }}</span>
           </div>
         </button>
-        <div class="result-tile__info">
+        <div v-if="!pending(work)" class="result-tile__info">
           <div class="result-tile__actions media-actions">
             <button class="media-action" aria-label="下载" title="下载"
               type="button"

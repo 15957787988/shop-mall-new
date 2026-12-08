@@ -17,6 +17,15 @@
 
     <div class="top-bar__actions">
       <div v-if="isLoggedIn" class="top-bar__credit-pill">
+        <button
+          type="button"
+          class="top-bar__buy-btn"
+          aria-label="购买积分"
+          @click="onBuyPointsClick"
+        >
+          购买积分
+        </button>
+        <span class="top-bar__credit-divider top-bar__credit-divider--buy" aria-hidden="true" />
         <button type="button" class="top-bar__detail-btn" @click="chargeOpen = true">
           积分明细
         </button>
@@ -32,19 +41,10 @@
         </button>
       </div>
 
-      <button
-        type="button"
-        class="top-bar__message-btn"
-        aria-label="消息通知"
-        @click="onMessageClick"
-      >
-        <BellOutlined />
-        <span v-if="unreadCount > 0" class="top-bar__badge">{{ unreadCount }}</span>
-      </button>
-
       <UserMenu
         :is-logged-in="isLoggedIn"
         :user-name="displayUserName"
+        :user-id="userInfo?.id"
         :user-avatar="displayUserAvatar"
         @login="onLoginClick"
         @logout="onLogoutClick"
@@ -57,19 +57,18 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { PartitionOutlined, StarOutlined, BellOutlined } from '@ant-design/icons-vue'
+import { PartitionOutlined, StarOutlined } from '@ant-design/icons-vue'
 import UserMenu from '@/components/features/UserMenu.vue'
 import CreditDetailModal from '@/components/features/CreditDetailModal.vue'
 import { BRAND_NAME } from '@/lib/brand'
 import type { MemberInfo } from '@/components/layout/api'
 
 interface Props {
-  unreadCount: number
   isLoggedIn: boolean
   userInfo?: MemberInfo | null
   onPointDetailClick: () => void
+  onBuyPointsClick?: () => void
   onVipClick: () => void
-  onMessageClick: () => void
   onLoginClick: () => void
   onLogoutClick: () => void
   floating?: boolean
@@ -198,13 +197,13 @@ const displayUserAvatar = computed(() => props.userInfo?.avatar)
     display: flex;
     height: 36px;
     align-items: center;
-    border: 1px solid var(--color-border-whisper);
     border-radius: 10px;
     overflow: hidden;
     background: var(--color-surface-0);
     box-shadow: none;
   }
 
+  &__buy-btn,
   &__detail-btn,
   &__credit-btn {
     display: inline-flex;
@@ -224,6 +223,14 @@ const displayUserAvatar = computed(() => props.userInfo?.avatar)
       background: var(--color-accent-soft);
     }
   }
+  &__buy-btn {
+    color: #b5893a;
+    font-weight: 600;
+    &:hover {
+      background: rgba(200, 173, 127, 0.14);
+      color: #9a7026;
+    }
+  }
   &__credit-btn {
     color: var(--color-creative-violet);
     font-weight: 600;
@@ -238,41 +245,6 @@ const displayUserAvatar = computed(() => props.userInfo?.avatar)
     background: var(--color-border-whisper);
   }
 
-  &__message-btn {
-    position: relative;
-    display: flex;
-    width: 32px;
-    height: 32px;
-    align-items: center;
-    justify-content: center;
-    border: none;
-    border-radius: 9999px;
-    background: transparent;
-    color: var(--color-ink-secondary);
-    cursor: pointer;
-    font-size: 16px;
-
-    // &:hover {
-    //   background: var(--color-surface-2);
-    // }
-  }
-
-  &__badge {
-    position: absolute;
-    right: -2px;
-    top: -2px;
-    display: flex;
-    height: 16px;
-    min-width: 16px;
-    align-items: center;
-    justify-content: center;
-    border-radius: 9999px;
-    background: var(--color-blossom-pink);
-    padding: 0 4px;
-    font-size: 10px;
-    font-weight: 500;
-    color: var(--color-on-media);
-  }
 }
 @media (max-width: 1000px) {
   .top-bar {
@@ -301,9 +273,12 @@ const displayUserAvatar = computed(() => props.userInfo?.avatar)
     height: 28px;
   }
   .top-bar__detail-btn,
-  .top-bar__credit-divider,
-  .top-bar__message-btn {
+  .top-bar__credit-divider:not(.top-bar__credit-divider--buy) {
     display: none;
+  }
+  .top-bar__buy-btn {
+    padding-inline: 8px;
+    font-size: 12px;
   }
   .top-bar__nav a {
     padding: 7px 10px;

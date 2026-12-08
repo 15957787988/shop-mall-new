@@ -21,7 +21,15 @@
 
           <section class="studio__section">
             <h3 class="studio__label">提示词</h3>
-            <ReferencePrompt ref="promptEditor" v-model="prompt" :images="refImages" :videos="refVideos" :audios="refAudios" :rows="6" :maxlength="30000" />
+            <ReferencePrompt
+              ref="promptEditor"
+              v-model="prompt"
+              :images="refImages"
+              :videos="refVideos"
+              :audios="refAudios"
+              :rows="6"
+              :maxlength="30000"
+            />
           </section>
 
           <section class="studio__section">
@@ -52,7 +60,7 @@
             <h3 class="studio__label">{{ productMode ? '商品与参考素材' : '全能参考' }}</h3>
             <p class="studio__hint">可组合参考图、参考视频、参考音频</p>
             <div v-if="maxRefs > 0" class="studio__refs">
-              <span>{{ productMode ? '商品图（必填）· 同一商品的不同角度' : '参考图' }}</span>
+              <span>参考图</span>
               <ImageUpload
                 :key="`${productMode}-${modelId ?? 0}-image-${maxRefs}`"
                 drag
@@ -157,13 +165,13 @@
                 </button>
                 <GenerationLoading
                   v-else-if="isPending(item)"
-                  :label="`正在生成视频${item.progress ? ` ${item.progress}` : '…'}`"
+                  label="进行中"
                 />
                 <span v-else class="studio__media-wait">{{
                   item.status === 30 ? '生成失败' : '结果暂不可用'
                 }}</span>
               </div>
-              <div class="studio__actions media-actions">
+              <div v-if="!isPending(item)" class="studio__actions media-actions">
                 <button
                   type="button"
                   class="studio__action media-action"
@@ -214,7 +222,10 @@
         <div class="studio-preview__stage">
           <video :src="videoSrc(previewItem)" controls autoplay playsinline />
           <div class="studio-preview__bar media-actions">
-            <button class="media-action" aria-label="下载" title="下载"
+            <button
+              class="media-action"
+              aria-label="下载"
+              title="下载"
               type="button"
               :disabled="downloadingId === previewItem.id"
               @click="handleDownload(previewItem)"
@@ -237,7 +248,7 @@ import GenerationLoading from '@/components/ui/GenerationLoading.vue'
 import CreationStarter from '@/components/studio/CreationStarter.vue'
 import ResultPagination from '@/components/ui/ResultPagination.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { VideoCameraOutlined, DeleteOutlined, DownloadOutlined } from '@ant-design/icons-vue'
 import { Button, Modal, Select, Slider } from 'ant-design-vue'
 import type { UploadProps } from 'ant-design-vue'
@@ -269,6 +280,7 @@ import {
 
 const productMode = true
 const route = useRoute()
+const router = useRouter()
 const { isLoggedIn, openLogin } = useAuth()
 const { addToast } = useToast()
 
@@ -382,8 +394,7 @@ const canSubmit = computed(() => {
     estimatedPoints.value == null
   )
     return false
-  if (productMode)
-    return maxRefs.value > 0 && refImages.value.length > 0
+  if (productMode) return maxRefs.value > 0 && refImages.value.length > 0
   return Boolean(
     prompt.value.trim() ||
       refImages.value.length ||
@@ -612,8 +623,32 @@ async function loadModels() {
   modelsError.value = ''
   try {
     models.value = await loadStudioModels('video')
-    modelId.value = models.value.find((item) => !item.disabled)?.id
+    const qModelId = Number(route.query.modelId)
+    const matchedModel = models.value.find((item) => item.id === qModelId && !item.disabled)
+    modelId.value = matchedModel
+      ? matchedModel.id
+      : models.value.find((item) => !item.disabled)?.id
+    await nextTick()
     syncModelFields()
+    const qRatio = typeof route.query.ratio === 'string' ? route.query.ratio : ''
+    if (qRatio && ratioOptions.value.some((item) => item.value === qRatio)) aspect.value = qRatio
+    const qRes = typeof route.query.resolution === 'string' ? route.query.resolution : ''
+    if (qRes) {
+      const matchedRes = resolutionOptions.value.find(
+        (item) => item.value.toLowerCase() === qRes.toLowerCase()
+      )
+      if (matchedRes) resolution.value = matchedRes.value
+    }
+    const qDuration = Number(route.query.duration)
+    if (Number.isFinite(qDuration) && qDuration > 0) {
+      duration.value = Math.max(durationMin.value, Math.min(durationMax.value, Math.round(qDuration)))
+    }
+    if (route.query.autoGenerate === '1') {
+      const nextQuery = { ...route.query }
+      delete nextQuery.autoGenerate
+      void router.replace({ query: nextQuery })
+      if (canSubmit.value) void handleGenerate()
+    }
   } catch (error: unknown) {
     models.value = []
     const msg = error instanceof Error ? error.message : '模型加载失败'

@@ -22,7 +22,13 @@
     </button>
 
     <div v-if="open && isLoggedIn" class="user-menu__dropdown">
-      <p v-if="userName" class="user-menu__name">{{ userName }}</p>
+      <div v-if="userName || userId != null" class="user-menu__profile">
+        <span class="user-menu__mark" aria-hidden="true">{{ userName?.charAt(0) || 'U' }}</span>
+        <div class="user-menu__identity">
+          <p v-if="userName" class="user-menu__name">{{ userName }}</p>
+          <p v-if="userId != null" class="user-menu__id"><span>ID</span>{{ userId }}</p>
+        </div>
+      </div>
       <button type="button" class="user-menu__logout" @click="handleLogout">
         <LogoutOutlined class="user-menu__logout-icon" />
         退出登录
@@ -39,6 +45,7 @@ const props = defineProps<{
   isLoggedIn: boolean
   userName?: string
   userAvatar?: string
+  userId?: number | string
 }>()
 
 const emit = defineEmits<{
@@ -125,24 +132,69 @@ function handleLogout() {
   &__dropdown {
     position: absolute;
     right: 0;
-    top: calc(100% + 6px);
+    top: calc(100% + 8px);
     z-index: var(--z-dropdown);
-    min-width: 140px;
+    width: 208px;
     overflow: hidden;
-    border-radius: 8px;
+    border-radius: 14px;
     border: 1px solid var(--color-border-whisper);
-    background: #fff;
-    padding: 4px 0;
-    box-shadow: var(--shadow-card-hover);
+    background: var(--color-surface-0);
+    padding: 6px;
+    box-shadow: var(--shadow-lift);
+    animation: user-menu-in 0.16s var(--motion-ease);
+  }
+
+  &__profile {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 8px 10px;
+    border-bottom: 1px solid var(--color-border-whisper);
+  }
+
+  &__mark {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    background: var(--color-workbench-tint);
+    color: var(--color-workbench-blue);
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  &__identity {
+    min-width: 0;
   }
 
   &__name {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    padding: 8px 12px;
-    font-size: 12px;
-    color: var(--color-ink-secondary);
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--color-ink-primary);
+  }
+
+  &__id {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin: 3px 0 0;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.04em;
+    line-height: 1.3;
+    color: var(--color-ink-tertiary);
+
+    span {
+      margin-right: 4px;
+      color: var(--color-ink-quaternary);
+    }
   }
 
   &__logout {
@@ -150,21 +202,46 @@ function handleLogout() {
     width: 100%;
     align-items: center;
     gap: 8px;
-    padding: 8px 12px;
-    text-align: left;
-    font-size: 14px;
-    color: var(--color-ink-primary);
+    margin-top: 4px;
+    padding: 8px 10px;
     border: none;
+    border-radius: 8px;
     background: transparent;
+    text-align: left;
+    font-size: 13px;
+    color: var(--color-ink-secondary);
     cursor: pointer;
 
     &:hover {
-      background: var(--color-surface-2);
+      background: var(--color-surface-1);
+      color: var(--color-danger);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-workbench-blue);
+      outline-offset: 1px;
     }
   }
 
   &__logout-icon {
     font-size: 14px;
+  }
+}
+
+@keyframes user-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .user-menu__dropdown {
+    animation: none;
   }
 }
 </style>

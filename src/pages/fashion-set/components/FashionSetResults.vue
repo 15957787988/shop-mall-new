@@ -60,7 +60,7 @@
               </span>
               <span class="fashion-image__label">{{ work.creationLabel || '生成图片' }}</span>
             </button>
-            <div class="fashion-image__actions media-actions">
+            <div v-if="!pending(work)" class="fashion-image__actions media-actions">
               <button class="media-action"
                 type="button"
                 :aria-label="`下载${work.creationLabel || '图片'}`"
