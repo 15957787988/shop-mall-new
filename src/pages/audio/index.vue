@@ -499,7 +499,12 @@ async function load() {
       error.value = e instanceof Error ? e.message : '作品读取失败'
   } finally {
     if (current === version) loading.value = false
-    if (!disposed && isLoggedIn.value && current === version) timer = setTimeout(load, 10000)
+    const hasPending = tasks.value.some(
+      (task) => !['SUCCESS', 'FAILED', 'REVIEW'].includes(task.state)
+    )
+    if (!disposed && isLoggedIn.value && current === version && hasPending) {
+      timer = setTimeout(load, 10000)
+    }
   }
 }
 async function submit() {

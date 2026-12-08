@@ -524,7 +524,13 @@ async function fetchHistory(no = historyPage.value) {
   } finally {
     if (currentSession === session && seq === historySeq) {
       historyLoading.value = false
-      if (!disposed && isLoggedIn.value) timer = setTimeout(() => void fetchHistory(), 5000)
+      if (
+        !disposed &&
+        isLoggedIn.value &&
+        tasks.value.some((task) => pendingStatuses.has(task.status))
+      ) {
+        timer = setTimeout(() => void fetchHistory(), 5000)
+      }
     }
   }
 }
