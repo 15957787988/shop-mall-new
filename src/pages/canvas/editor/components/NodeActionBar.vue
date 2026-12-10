@@ -21,7 +21,7 @@ const route = useRoute()
 const reversingNodes = ref(new Set())
 let disposed = false
 onBeforeUnmount(() => { disposed = true })
-const { nodes, activePanelNodeId } = storeToRefs(store)
+const { nodes, edges, activePanelNodeId } = storeToRefs(store)
 const { findNode, getViewport, onViewportChange, getNodes } = useVueFlow()
 const imageDownloader = useDownloader()
 
@@ -104,38 +104,123 @@ const isVideo = computed(() => mediaNode.value?.type?.includes('video'))
 const hasMedia = computed(() => !!mediaNode.value?.data?.src)
 const reversing = computed(() => reversingNodes.value.has(mediaNode.value?.id))
 
+const NODE_GAP = 24
+const TEXT_NODE_W = 240
+const TEXT_NODE_H = 160
+
+function overlapsRect(ax, ay, aw, ah, bx, by, bw, bh) {
+  return (
+    ax < bx + bw + NODE_GAP &&
+    ax + aw + NODE_GAP > bx &&
+    ay < by + bh + NODE_GAP &&
+    ay + ah + NODE_GAP > by
+  )
+}
+
+function findFreePosition(startX, startY, newW, newH) {
+  const all = getNodes.value
+  let y = startY
+  for (let i = 0; i < 20; i++) {
+    const blocked = all.some((n) => {
+      const nw = n.dimensions?.width || parseFloat(n.style?.width) || 220
+      const nh = n.dimensions?.height || parseFloat(n.style?.height) || 160
+      return overlapsRect(startX, y, newW, newH, n.position.x, n.position.y, nw, nh)
+    })
+    if (!blocked) return { x: startX, y }
+    y += newH + NODE_GAP
+  }
+  return { x: startX, y: startY }
+}
+
+function getOutputBaseY(sourceId) {
+  const outputNodes = edges.value
+    .filter((e) => e.source === sourceId && e.data?.role === 'generation-output')
+    .map((e) => getNodes.value.find((n) => n.id === e.target))
+    .filter(Boolean)
+  if (!outputNodes.length) return null
+  return Math.max(
+    ...outputNodes.map(
+      (n) => n.position.y + (n.dimensions?.height || parseFloat(n.style?.height) || 160) + NODE_GAP
+    )
+  )
+}
+
 async function reverseVideoPrompt() {
   const source = mediaNode.value
   if (props.readonly || !isVideo.value || !source?.data?.src || reversing.value) return
   const id = source.id
   const videoUrl = source.data.src
   const projectId = route.query.projectId
+
+  const live = findNode(id) ?? source
+  const width = live.dimensions?.width || parseFloat(live.style?.width) || 320
+  const baseY = getOutputBaseY(id)
+  const pos = findFreePosition(
+    live.position.x + width + 80,
+    baseY ?? live.position.y,
+    TEXT_NODE_W,
+    TEXT_NODE_H
+  )
+  const result = store.addNodeOfType('textNode', pos, getNodes.value)
+  if (!result) {
+    message.error('无法创建文本节点，请检查画布编辑权限')
+    return
+  }
+  store.updateNodeData(
+    result.id,
+    {
+      label: '视频反推提示词',
+      content: '',
+      outputValue: '',
+      generating: true,
+      genError: '',
+    },
+    getNodes.value
+  )
+  store.addEdge({
+    id: `reverse-prompt-${result.id}`,
+    source: id,
+    target: result.id,
+    sourceHandle: 'sr',
+    targetHandle: 'tl',
+    data: { role: 'generation-output' },
+  })
+
   reversingNodes.value.add(id)
   try {
     const content = (await analyzeReplicatePrompt({ videoUrl, replacements: [] })).trim()
     if (!content) throw new Error('未返回提示词，请重试')
-    // 结果只写回原画布，避免切换项目或删除、更换视频后误插入节点。
-    const current = nodes.value.find((node) => node.id === id)
-    if (disposed || props.readonly || route.query.projectId !== projectId
-        || current?.data?.src !== videoUrl) return
-    const live = findNode(id) ?? current
-    const width = live.dimensions?.width || parseFloat(live.style?.width) || 320
-    const result = store.addNodeOfType('textNode', {
-      x: live.position.x + width + 80,
-      y: live.position.y,
-    }, getNodes.value)
-    if (!result) throw new Error('无法创建文本节点，请检查画布编辑权限')
-    store.updateNodeData(result.id, {
-      label: '视频反推提示词', content, outputValue: content,
-    }, getNodes.value)
-    store.addEdge({
-      id: `reverse-prompt-${result.id}`, source: id, target: result.id,
-      sourceHandle: 'sr', targetHandle: 'tl', data: { role: 'generation-output' },
-    })
-    message.success('反推完成，已添加文本节点并连接原视频')
+    // 结果只写回原画布且节点仍存在时，避免切换项目或删除节点后误写入。
+    if (disposed || props.readonly || route.query.projectId !== projectId) return
+    if (!nodes.value.some((n) => n.id === result.id)) return
+    store.updateNodeData(
+      result.id,
+      {
+        label: '视频反推提示词',
+        content,
+        outputValue: content,
+        generating: false,
+        genError: '',
+      },
+      getNodes.value
+    )
+    message.success('反推完成，已写入文本节点')
   } catch (error) {
-    if (!disposed && route.query.projectId === projectId)
-      message.error(error.message || '视频反推失败，请稍后重试')
+    const errMsg = error?.message || '视频反推失败，请稍后重试'
+    if (!disposed && route.query.projectId === projectId) {
+      if (nodes.value.some((n) => n.id === result.id)) {
+        store.updateNodeData(
+          result.id,
+          {
+            label: '视频反推提示词（失败）',
+            generating: false,
+            genError: errMsg,
+          },
+          getNodes.value
+        )
+      }
+      message.error(errMsg)
+    }
   } finally {
     reversingNodes.value.delete(id)
   }
@@ -235,7 +320,7 @@ function saveExpand() {
 
 <template>
   <Teleport to="body">
-    <div v-if="barNode && !isDepthPendingNode(barNode)" class="node-action-bar" :style="barStyle" @mousedown.stop @click.stop>
+    <div v-if="barNode && !isDepthPendingNode(barNode) && !textNode?.data?.generating" class="node-action-bar" :style="barStyle" @mousedown.stop @click.stop>
       <template v-if="textNode">
         <span class="nab-meta">{{ textCharCount }} 字</span>
         <button class="nab-btn nab-btn-primary" title="查看文本" @click="openExpand">

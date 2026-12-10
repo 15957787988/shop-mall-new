@@ -28,6 +28,7 @@ const genError = computed(() => {
 })
 
 async function startEdit() {
+  if (isGenerating.value) return
   editing.value = true
   localContent.value = props.data.content || ''
   await nextTick()

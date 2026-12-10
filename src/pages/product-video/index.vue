@@ -394,7 +394,6 @@ const canSubmit = computed(() => {
     estimatedPoints.value == null
   )
     return false
-  if (productMode) return maxRefs.value > 0 && refImages.value.length > 0
   return Boolean(
     prompt.value.trim() ||
       refImages.value.length ||

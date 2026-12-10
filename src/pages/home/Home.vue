@@ -114,6 +114,7 @@
     <ToolCatalog title="热门工具" :image-overrides="toolImages" showcase />
     <HomeShowcases />
     <HomeExplore />
+    <HomePlaybook />
   </div>
 </template>
 <script setup lang="ts">
@@ -134,6 +135,7 @@ import {
 } from '@ant-design/icons-vue'
 import ToolCatalog from '@/components/tools/ToolCatalog.vue'
 import HomeExplore from './HomeExplore.vue'
+import HomePlaybook from './HomePlaybook.vue'
 import { useAuth } from '@/composables/useAuth'
 import { CommonModelType, fetchCommonAiModels, type CommonAiModelItem } from '@/service/api/ai-model'
 import { estimateModelPoints } from '@/lib/modelPricing'

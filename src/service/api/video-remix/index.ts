@@ -51,7 +51,7 @@ export function createReplicateTask(
   })
 }
 export function analyzeReplicatePrompt(materials: ReplicateMaterials) {
-  return http.post<string>('/admin-api/ai/video/replicate/prompt', materials)
+  return http.post<string>('/admin-api/ai/video/replicate/prompt', materials, { timeoutMs: 1800000 })
 }
 export function pageReplicateTasks(pageNo = 1) {
   return http.get<{ list: ReplicateTask[]; total: number }>(path, { pageNo, pageSize: 10 })

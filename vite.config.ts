@@ -50,7 +50,7 @@ export default defineConfig({
       '/admin-api': {
         //target: "https://try-clothes.cn/",
         //target: "http://10.8.0.18:48080",
-        target: "http://localhost:8082",
+        target: "http://127.0.0.1:8082",
         changeOrigin: true,
       },
     },
