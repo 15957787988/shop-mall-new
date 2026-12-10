@@ -1,8 +1,8 @@
 <script setup>
-import { ref, computed, watch, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, inject, nextTick, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import { FileTextOutlined, LoadingOutlined } from '@ant-design/icons-vue'
-import { analyzeReplicatePrompt } from '@/service/api/video-remix'
+import { createReplicatePromptTask, getReplicatePromptTask } from '@/service/api/video-remix'
 import { Download, View, FullScreen } from '../../shims/icons'
 import { storeToRefs } from 'pinia'
 import { useVueFlow } from '@vue-flow/core'
@@ -12,17 +12,68 @@ import useDownloader from '../../shims/download'
 import { downloadVideo } from '../../shims/download'
 import { useCanvasVideo } from '../../composables/useCanvasVideo'
 import { applyPlaybackPosition } from '../../utils/canvasPlayback'
-import { isDepthPendingNode } from '../../utils/videoDepth'
+import { VIDEO_DEPTH_SAVE, isDepthPendingNode } from '../../utils/videoDepth'
 
 const props = defineProps({ readonly: Boolean })
 const store = useFlowStore()
 const message = useMessage()
 const route = useRoute()
-const reversingNodes = ref(new Set())
 let disposed = false
 onBeforeUnmount(() => { disposed = true })
 const { nodes, edges, activePanelNodeId } = storeToRefs(store)
 const { findNode, getViewport, onViewportChange, getNodes } = useVueFlow()
+const reversingNodes = ref(new Set())
+const saveCanvas = inject(VIDEO_DEPTH_SAVE, null)
+let promptPolling = false
+let promptTimer
+async function pollReversePrompts() {
+  if (disposed || props.readonly || promptPolling) return
+  promptPolling = true
+  const projectId = route.query.projectId
+  try {
+    const pending = nodes.value.filter((n) => n.data?.reversePromptKey &&
+      ['QUEUED', 'STARTED'].includes(n.data.reversePromptState))
+    if (!pending.length || !saveCanvas || !(await saveCanvas())) return
+    for (const node of pending) {
+      if (disposed || route.query.projectId !== projectId) return
+      try {
+        let task
+        try { task = await getReplicatePromptTask(node.data.reversePromptKey) }
+        catch (error) {
+          if (Number(error?.code ?? error?.status) !== 404) throw error
+          task = await createReplicatePromptTask({ videoUrl: node.data.reversePromptVideoUrl, replacements: [] }, node.data.reversePromptKey)
+        }
+        if (disposed || props.readonly || route.query.projectId !== projectId) return
+        const current = nodes.value.find((n) => n.id === node.id)
+        if (!current || current.data.reversePromptKey !== node.data.reversePromptKey) continue
+        const done = task.status === 'SUCCESS'
+        if (current.data.reversePromptState === task.status && !done) continue
+        const patch = { reversePromptState: task.status, generating: ['QUEUED', 'STARTED'].includes(task.status), genError: task.errorMessage || '' }
+        // Do not overwrite text edited by the user while analysis was running.
+        if (done && !current.data.content?.trim()) {
+          patch.content = task.content || ''
+          patch.outputValue = task.content || ''
+        }
+        store.updateNodeData(node.id, patch, getNodes.value)
+        await nextTick()
+        await saveCanvas?.()
+      } catch (error) {
+        if (disposed || props.readonly || route.query.projectId !== projectId) return
+        if ([400, 409].includes(Number(error?.code))) {
+          store.updateNodeData(node.id, { reversePromptState: 'FAILED', generating: false, genError: error.message }, getNodes.value)
+          await saveCanvas?.()
+        }
+        // Query/network failures do not mean the backend task failed. Retry next poll.
+      }
+    }
+  } finally { promptPolling = false }
+}
+watch(() => nodes.value.map(n => `${n.id}:${n.data?.reversePromptKey || ''}:${n.data?.reversePromptState || ''}`).join('|'), () => {
+  clearTimeout(promptTimer)
+  promptTimer = setTimeout(pollReversePrompts, 100)
+}, { immediate: true })
+const promptInterval = setInterval(pollReversePrompts, 5000)
+onBeforeUnmount(() => { clearTimeout(promptTimer); clearInterval(promptInterval) })
 const imageDownloader = useDownloader()
 
 const previewVisible = ref(false)
@@ -102,7 +153,9 @@ const barStyle = computed(() => {
 
 const isVideo = computed(() => mediaNode.value?.type?.includes('video'))
 const hasMedia = computed(() => !!mediaNode.value?.data?.src)
-const reversing = computed(() => reversingNodes.value.has(mediaNode.value?.id))
+const reversing = computed(() => reversingNodes.value.has(mediaNode.value?.id) || edges.value.some((e) =>
+  e.source === mediaNode.value?.id && nodes.value.some((n) => n.id === e.target &&
+    ['QUEUED', 'STARTED'].includes(n.data?.reversePromptState))))
 
 const NODE_GAP = 24
 const TEXT_NODE_W = 240
@@ -166,6 +219,7 @@ async function reverseVideoPrompt() {
     message.error('无法创建文本节点，请检查画布编辑权限')
     return
   }
+  const reverseKey = crypto.randomUUID()
   store.updateNodeData(
     result.id,
     {
@@ -173,6 +227,9 @@ async function reverseVideoPrompt() {
       content: '',
       outputValue: '',
       generating: true,
+      reversePromptKey: reverseKey,
+      reversePromptVideoUrl: videoUrl,
+      reversePromptState: 'QUEUED',
       genError: '',
     },
     getNodes.value
@@ -188,38 +245,14 @@ async function reverseVideoPrompt() {
 
   reversingNodes.value.add(id)
   try {
-    const content = (await analyzeReplicatePrompt({ videoUrl, replacements: [] })).trim()
-    if (!content) throw new Error('未返回提示词，请重试')
-    // 结果只写回原画布且节点仍存在时，避免切换项目或删除节点后误写入。
-    if (disposed || props.readonly || route.query.projectId !== projectId) return
-    if (!nodes.value.some((n) => n.id === result.id)) return
-    store.updateNodeData(
-      result.id,
-      {
-        label: '视频反推提示词',
-        content,
-        outputValue: content,
-        generating: false,
-        genError: '',
-      },
-      getNodes.value
-    )
-    message.success('反推完成，已写入文本节点')
+    if (!saveCanvas || !(await saveCanvas())) throw new Error('画布未保存，尚未提交反推')
+    if (disposed || route.query.projectId !== projectId) return
+    await createReplicatePromptTask({ videoUrl, replacements: [] }, reverseKey)
+    message.success('已提交后台反推，可以刷新或离开页面')
+    void pollReversePrompts()
   } catch (error) {
-    const errMsg = error?.message || '视频反推失败，请稍后重试'
     if (!disposed && route.query.projectId === projectId) {
-      if (nodes.value.some((n) => n.id === result.id)) {
-        store.updateNodeData(
-          result.id,
-          {
-            label: '视频反推提示词（失败）',
-            generating: false,
-            genError: errMsg,
-          },
-          getNodes.value
-        )
-      }
-      message.error(errMsg)
+      message.error(error?.message || '提交暂未确认，将自动查询恢复，请勿重复提交')
     }
   } finally {
     reversingNodes.value.delete(id)

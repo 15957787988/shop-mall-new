@@ -56,3 +56,16 @@ export function analyzeReplicatePrompt(materials: ReplicateMaterials) {
 export function pageReplicateTasks(pageNo = 1) {
   return http.get<{ list: ReplicateTask[]; total: number }>(path, { pageNo, pageSize: 10 })
 }
+
+export interface ReplicatePromptTask {
+  taskId: string
+  status: 'QUEUED' | 'STARTED' | 'SUCCESS' | 'FAILED' | 'UNKNOWN'
+  content: string | null
+  errorMessage: string | null
+}
+export function createReplicatePromptTask(materials: ReplicateMaterials, submitKey: string) {
+  return http.post<ReplicatePromptTask>('/admin-api/ai/video/replicate/prompt-tasks', { materials, submitKey })
+}
+export function getReplicatePromptTask(key: string) {
+  return http.get<ReplicatePromptTask>(`/admin-api/ai/video/replicate/prompt-tasks/${encodeURIComponent(key)}`)
+}
