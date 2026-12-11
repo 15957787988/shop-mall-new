@@ -19,7 +19,9 @@ const store = useFlowStore()
 const message = useMessage()
 const route = useRoute()
 let disposed = false
-onBeforeUnmount(() => { disposed = true })
+onBeforeUnmount(() => {
+  disposed = true
+})
 const { nodes, edges, activePanelNodeId } = storeToRefs(store)
 const { findNode, getViewport, onViewportChange, getNodes } = useVueFlow()
 const reversingNodes = ref(new Set())
@@ -31,24 +33,33 @@ async function pollReversePrompts() {
   promptPolling = true
   const projectId = route.query.projectId
   try {
-    const pending = nodes.value.filter((n) => n.data?.reversePromptKey &&
-      ['QUEUED', 'STARTED'].includes(n.data.reversePromptState))
+    const pending = nodes.value.filter(
+      (n) => n.data?.reversePromptKey && ['QUEUED', 'STARTED'].includes(n.data.reversePromptState)
+    )
     if (!pending.length || !saveCanvas || !(await saveCanvas())) return
     for (const node of pending) {
       if (disposed || route.query.projectId !== projectId) return
       try {
         let task
-        try { task = await getReplicatePromptTask(node.data.reversePromptKey) }
-        catch (error) {
+        try {
+          task = await getReplicatePromptTask(node.data.reversePromptKey)
+        } catch (error) {
           if (Number(error?.code ?? error?.status) !== 404) throw error
-          task = await createReplicatePromptTask({ videoUrl: node.data.reversePromptVideoUrl, replacements: [] }, node.data.reversePromptKey)
+          task = await createReplicatePromptTask(
+            { videoUrl: node.data.reversePromptVideoUrl, replacements: [] },
+            node.data.reversePromptKey
+          )
         }
         if (disposed || props.readonly || route.query.projectId !== projectId) return
         const current = nodes.value.find((n) => n.id === node.id)
         if (!current || current.data.reversePromptKey !== node.data.reversePromptKey) continue
         const done = task.status === 'SUCCESS'
         if (current.data.reversePromptState === task.status && !done) continue
-        const patch = { reversePromptState: task.status, generating: ['QUEUED', 'STARTED'].includes(task.status), genError: task.errorMessage || '' }
+        const patch = {
+          reversePromptState: task.status,
+          generating: ['QUEUED', 'STARTED'].includes(task.status),
+          genError: task.errorMessage || '',
+        }
         // Do not overwrite text edited by the user while analysis was running.
         if (done && !current.data.content?.trim()) {
           patch.content = task.content || ''
@@ -60,20 +71,36 @@ async function pollReversePrompts() {
       } catch (error) {
         if (disposed || props.readonly || route.query.projectId !== projectId) return
         if ([400, 409].includes(Number(error?.code))) {
-          store.updateNodeData(node.id, { reversePromptState: 'FAILED', generating: false, genError: error.message }, getNodes.value)
+          store.updateNodeData(
+            node.id,
+            { reversePromptState: 'FAILED', generating: false, genError: error.message },
+            getNodes.value
+          )
           await saveCanvas?.()
         }
         // Query/network failures do not mean the backend task failed. Retry next poll.
       }
     }
-  } finally { promptPolling = false }
+  } finally {
+    promptPolling = false
+  }
 }
-watch(() => nodes.value.map(n => `${n.id}:${n.data?.reversePromptKey || ''}:${n.data?.reversePromptState || ''}`).join('|'), () => {
-  clearTimeout(promptTimer)
-  promptTimer = setTimeout(pollReversePrompts, 100)
-}, { immediate: true })
+watch(
+  () =>
+    nodes.value
+      .map((n) => `${n.id}:${n.data?.reversePromptKey || ''}:${n.data?.reversePromptState || ''}`)
+      .join('|'),
+  () => {
+    clearTimeout(promptTimer)
+    promptTimer = setTimeout(pollReversePrompts, 100)
+  },
+  { immediate: true }
+)
 const promptInterval = setInterval(pollReversePrompts, 5000)
-onBeforeUnmount(() => { clearTimeout(promptTimer); clearInterval(promptInterval) })
+onBeforeUnmount(() => {
+  clearTimeout(promptTimer)
+  clearInterval(promptInterval)
+})
 const imageDownloader = useDownloader()
 
 const previewVisible = ref(false)
@@ -153,9 +180,17 @@ const barStyle = computed(() => {
 
 const isVideo = computed(() => mediaNode.value?.type?.includes('video'))
 const hasMedia = computed(() => !!mediaNode.value?.data?.src)
-const reversing = computed(() => reversingNodes.value.has(mediaNode.value?.id) || edges.value.some((e) =>
-  e.source === mediaNode.value?.id && nodes.value.some((n) => n.id === e.target &&
-    ['QUEUED', 'STARTED'].includes(n.data?.reversePromptState))))
+const reversing = computed(
+  () =>
+    reversingNodes.value.has(mediaNode.value?.id) ||
+    edges.value.some(
+      (e) =>
+        e.source === mediaNode.value?.id &&
+        nodes.value.some(
+          (n) => n.id === e.target && ['QUEUED', 'STARTED'].includes(n.data?.reversePromptState)
+        )
+    )
+)
 
 const NODE_GAP = 24
 const TEXT_NODE_W = 240
@@ -248,7 +283,7 @@ async function reverseVideoPrompt() {
     if (!saveCanvas || !(await saveCanvas())) throw new Error('画布未保存，尚未提交反推')
     if (disposed || route.query.projectId !== projectId) return
     await createReplicatePromptTask({ videoUrl, replacements: [] }, reverseKey)
-    message.success('已提交后台反推，可以刷新或离开页面')
+    message.success('已提交！')
     void pollReversePrompts()
   } catch (error) {
     if (!disposed && route.query.projectId === projectId) {
@@ -353,7 +388,13 @@ function saveExpand() {
 
 <template>
   <Teleport to="body">
-    <div v-if="barNode && !isDepthPendingNode(barNode) && !textNode?.data?.generating" class="node-action-bar" :style="barStyle" @mousedown.stop @click.stop>
+    <div
+      v-if="barNode && !isDepthPendingNode(barNode) && !textNode?.data?.generating"
+      class="node-action-bar"
+      :style="barStyle"
+      @mousedown.stop
+      @click.stop
+    >
       <template v-if="textNode">
         <span class="nab-meta">{{ textCharCount }} 字</span>
         <button class="nab-btn nab-btn-primary" title="查看文本" @click="openExpand">
