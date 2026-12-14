@@ -33,19 +33,51 @@
           </div>
           <div class="tool-card__comparison" aria-hidden="true">
             <div class="tool-card__before">
-              <img :src="coverUrl(tool)" alt="" loading="lazy" /><span>素材</span>
+              <video
+                v-if="tool.code === 'video-translation'"
+                :src="translationSource"
+                muted
+                playsinline
+                preload="metadata"
+                @loadedmetadata="showVideoCover"
+              />
+              <img v-else :src="coverUrl(tool)" alt="" loading="lazy" /><span>{{
+                tool.code === 'video-translation' ? '中文原视频' : '素材'
+              }}</span>
             </div>
             <ArrowRightOutlined class="tool-card__flow" />
             <div class="tool-card__after">
-              <img :src="coverUrl(tool)" alt="" loading="lazy" />
+              <video
+                v-if="tool.code === 'video-translation'"
+                :src="translationResult"
+                muted
+                playsinline
+                preload="metadata"
+                @loadedmetadata="showVideoCover"
+              />
+              <img v-else :src="coverUrl(tool)" alt="" loading="lazy" />
               <PlayCircleOutlined v-if="tool.media === '视频'" class="tool-card__play" />
-              <span>{{ tool.media === '视频' ? '视频创作' : '效果示例' }}</span>
+              <span>{{
+                tool.code === 'video-translation'
+                  ? '英语翻译'
+                  : tool.media === '视频'
+                  ? '视频创作'
+                  : '效果示例'
+              }}</span>
             </div>
           </div>
         </template>
         <template v-else>
           <div :class="['tool-card__visual', `tool-card__visual--${tool.tone}`]">
-            <img :src="coverUrl(tool)" alt="" loading="lazy" />
+            <video
+              v-if="tool.code === 'video-translation'"
+              :src="translationResult"
+              muted
+              playsinline
+              preload="metadata"
+              @loadedmetadata="showVideoCover"
+            />
+            <img v-else :src="coverUrl(tool)" alt="" loading="lazy" />
             <span class="tool-card__icon"><component :is="icons[tool.icon]" /></span>
             <span class="tool-card__media">{{ tool.media }}创作</span>
           </div>
@@ -61,9 +93,24 @@
 <script setup lang="ts">
 import { imageAssetUrl } from '@/lib/image-assets'
 import { computed, ref, type Component } from 'vue'
-import { AppstoreOutlined, ArrowRightOutlined, ArrowUpOutlined, CopyOutlined, LayoutOutlined, PictureOutlined, PlayCircleOutlined, SkinOutlined, UserOutlined, VideoCameraOutlined } from '@ant-design/icons-vue'
+import {
+  AppstoreOutlined,
+  ArrowRightOutlined,
+  ArrowUpOutlined,
+  CopyOutlined,
+  LayoutOutlined,
+  PictureOutlined,
+  PlayCircleOutlined,
+  SkinOutlined,
+  UserOutlined,
+  VideoCameraOutlined,
+} from '@ant-design/icons-vue'
 import { creationTools } from '@/lib/creation/catalog'
-interface Props { title?: string; imageOverrides?: Record<string, string>; showcase?: boolean }
+interface Props {
+  title?: string
+  imageOverrides?: Record<string, string>
+  showcase?: boolean
+}
 const props = withDefaults(defineProps<Props>(), { title: '为你的商品，找到合适的创作方式' })
 const shortDescriptions: Record<string, string> = {
   'product-set': '一张商品图，生成整套展示',
@@ -77,12 +124,38 @@ const shortDescriptions: Record<string, string> = {
   'fashion-set': '从服装原图，到细节与穿搭',
 }
 function coverUrl(tool: { code: string; cover: string }) {
-  return imageAssetUrl(props.imageOverrides?.[tool.code] || (tool.cover.startsWith('/') ? tool.cover : `/images/design-preview/${tool.cover}.jpg`))
+  return imageAssetUrl(
+    props.imageOverrides?.[tool.code] ||
+      (tool.cover.startsWith('/') ? tool.cover : `/images/design-preview/${tool.cover}.jpg`)
+  )
+}
+const translationSource =
+  'https://shortvideo-1308198648.cos.ap-guangzhou.myqcloud.com/video-translation/source/1797000961398_565af475af9d47109d4221f8f4f6bf72.mp4'
+const translationResult =
+  'https://shortvideo-1308198648.cos.ap-guangzhou.myqcloud.com/video-translation/results/4cc9131ddf3a47c0939e97d292350583.mp4'
+function showVideoCover(event: Event) {
+  const video = event.target as HTMLVideoElement
+  if (video.duration > 0.1) video.currentTime = 0.1
 }
 const filters = ['全部', '图片', '视频']
 const filter = ref('全部')
-const visibleTools = computed(() => creationTools.filter(tool => filter.value === '全部' || tool.media === filter.value))
-const icons: Record<string, Component> = { picture: PictureOutlined, layout: LayoutOutlined, copy: CopyOutlined, video: VideoCameraOutlined, play: PlayCircleOutlined, magic: SkinOutlined, person: UserOutlined, grid: AppstoreOutlined }
+const visibleTools = computed(() =>
+  creationTools.filter(
+    (tool) =>
+      // tool.code !== 'video-translation' && // 视频翻译暂不展示
+      filter.value === '全部' || tool.media === filter.value
+  )
+)
+const icons: Record<string, Component> = {
+  picture: PictureOutlined,
+  layout: LayoutOutlined,
+  copy: CopyOutlined,
+  video: VideoCameraOutlined,
+  play: PlayCircleOutlined,
+  magic: SkinOutlined,
+  person: UserOutlined,
+  grid: AppstoreOutlined,
+}
 </script>
 <style scoped lang="scss">
 .tool-catalog {
@@ -149,7 +222,8 @@ const icons: Record<string, Component> = { picture: PictureOutlined, layout: Lay
     aspect-ratio: 16 / 11;
     overflow: hidden;
     background: var(--color-surface-1);
-    img {
+    img,
+    video {
       position: absolute;
       inset: 0;
       width: 100%;
@@ -332,16 +406,19 @@ const icons: Record<string, Component> = { picture: PictureOutlined, layout: Lay
     height: 164px;
     box-shadow: var(--shadow-card);
   }
-  .tool-card__comparison img {
+  .tool-card__comparison img,
+  .tool-card__comparison video {
     width: 100%;
     height: 100%;
     display: block;
   }
-  .tool-card__before img {
+  .tool-card__before img,
+  .tool-card__before video {
     object-fit: cover;
     object-position: left center;
   }
-  .tool-card__after img {
+  .tool-card__after img,
+  .tool-card__after video {
     object-fit: cover;
     object-position: right center;
   }
@@ -357,7 +434,8 @@ const icons: Record<string, Component> = { picture: PictureOutlined, layout: Lay
     background: var(--color-surface-0);
   }
   .tool-card--product-retouch .tool-card__before img,
-  .tool-card--product-video .tool-card__before img {
+  .tool-card--product-video .tool-card__before img,
+  .tool-card__before video {
     object-fit: contain;
     object-position: center;
   }

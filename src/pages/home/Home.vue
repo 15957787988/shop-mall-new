@@ -343,6 +343,7 @@ const modes = [
   { label: '视频创作', path: '/product-video', icon: VideoCameraOutlined },
 ]
 const shortcuts = [
+  { label: '视频翻译', path: '/video-translation', icon: VideoCameraOutlined },
   { label: '链接解析', path: '/media-parser', icon: LinkOutlined },
   { label: '音频创作', path: '/audio', icon: AudioOutlined },
   { label: '资产库', path: '/agent-lib', icon: FolderOpenOutlined },

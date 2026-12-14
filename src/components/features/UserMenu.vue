@@ -22,11 +22,11 @@
     </button>
 
     <div v-if="open && isLoggedIn" class="user-menu__dropdown">
-      <div v-if="userName || userId != null" class="user-menu__profile">
+      <div v-if="userName || userUid" class="user-menu__profile">
         <span class="user-menu__mark" aria-hidden="true">{{ userName?.charAt(0) || 'U' }}</span>
         <div class="user-menu__identity">
           <p v-if="userName" class="user-menu__name">{{ userName }}</p>
-          <p v-if="userId != null" class="user-menu__id"><span>ID</span>{{ userId }}</p>
+          <p v-if="userUid" class="user-menu__id"><span>ID</span>{{ userUid }}</p>
         </div>
       </div>
       <button type="button" class="user-menu__logout" @click="handleLogout">
@@ -45,7 +45,7 @@ const props = defineProps<{
   isLoggedIn: boolean
   userName?: string
   userAvatar?: string
-  userId?: number | string
+  userUid?: string
 }>()
 
 const emit = defineEmits<{

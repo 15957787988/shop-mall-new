@@ -222,6 +222,7 @@ export const imageTools: ImageTool[] = [
 ]
 
 export const creationTools = [
+  { code: 'video-translation', name: '视频翻译', description: '翻译视频字幕与配音，保留原说话人音色。', icon: 'video', cover: '/images/creation-demo/product-set-coffee.png', tone: 'sky', href: '/video-translation', media: '视频' },
   ...imageTools
     .slice(0, 3)
     .map((tool) => ({ ...tool, href: `/${tool.code}`, media: '图片' })),

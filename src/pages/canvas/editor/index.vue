@@ -710,7 +710,6 @@ onConnect((params) => {
     sourceHandle = 'sr'
     targetHandle = 'tl'
   }
-  const UPLOAD_TYPES = new Set(['videoUploadNode', 'audioUploadNode'])
   const sourceNode = store.nodes.find((n) => n.id === source)
   const targetNode = store.nodes.find((n) => n.id === target)
   const check = validateRefEdge({
@@ -725,7 +724,8 @@ onConnect((params) => {
     if (check.reason) ElMessage.warning(check.reason)
     return
   }
-  if (UPLOAD_TYPES.has(targetNode?.type)) return
+  if (targetNode?.type === 'audioUploadNode') return
+  if (targetNode?.type === 'videoUploadNode' && sourceNode?.type !== 'textNode') return
   store.addEdge({
     source,
     sourceHandle,

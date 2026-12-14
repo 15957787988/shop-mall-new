@@ -44,7 +44,7 @@
       <UserMenu
         :is-logged-in="isLoggedIn"
         :user-name="displayUserName"
-        :user-id="userInfo?.id"
+        :user-uid="userInfo?.uid"
         :user-avatar="displayUserAvatar"
         @login="onLoginClick"
         @logout="onLogoutClick"

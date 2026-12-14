@@ -595,6 +595,19 @@ export const useFlowStore = defineStore('flow', () => {
       return
     }
 
+    // 空视频节点接入提示词后切换到生成模式，保留节点 ID、位置和设置。
+    if (sourceNode?.type === 'textNode' && targetNode?.type === 'videoUploadNode' &&
+        edge.data?.role !== 'generation-output') {
+      const data = targetNode.data
+      if (data.src || data.uploading || data.generating) {
+        ElMessage.warning('请将提示词连接到空的视频节点')
+        return
+      }
+      nodes.value = nodes.value.map((node) =>
+        node.id === edge.target ? { ...node, type: 'videoGenNode' } : node
+      )
+    }
+
     edges.value = [
       ...edges.value,
       {

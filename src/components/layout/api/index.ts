@@ -3,6 +3,7 @@ import http from '@/service/http'
 /** 后端 AppMemberUserInfoRespVO（/app-api/member/user/get） */
 interface MemberUserRespVO {
   id: number
+  uid: string
   nickname: string
   avatar: string
   mobile: string
@@ -30,6 +31,7 @@ export interface MemberLevelInfo {
 
 export interface MemberInfo {
   id: number
+  uid: string
   nickname: string
   avatar: string
   mobile: string
@@ -54,6 +56,7 @@ export interface MemberLevel {
 function mapMemberUserToInfo(user: MemberUserRespVO): MemberInfo {
   return {
     id: user.id,
+    uid: user.uid,
     nickname: user.nickname,
     avatar: user.avatar,
     mobile: user.mobile,

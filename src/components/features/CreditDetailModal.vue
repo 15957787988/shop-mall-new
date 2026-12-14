@@ -12,7 +12,7 @@
       :data-source="records"
       :loading="loading"
       :pagination="pagination"
-      row-key="id"
+      row-key="recordKey"
       size="middle"
       @change="onTableChange"
     >
@@ -39,7 +39,8 @@ import http from '@/service/http'
 import { formatDateTime } from '@/lib/formatTime'
 
 interface ChargeRecord {
-  id: number
+  id: number | string
+  recordKey: string
   model?: string
   kind?: string
   points?: number
@@ -83,6 +84,7 @@ function pointText(value?: number) {
 function kindLabel(kind?: string) {
   if (kind === 'image') return '图片'
   if (kind === 'video') return '视频'
+  if (kind === 'translation') return '视频翻译'
   return kind || ''
 }
 
