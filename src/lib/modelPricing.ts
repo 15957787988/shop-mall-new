@@ -28,6 +28,7 @@ interface EstimateOptions {
   referenceVideo?: boolean
   generateAudio?: boolean
   imageCount?: number
+  videoTool?: 'video-remix' | 'product-film'
   count?: number
 }
 
@@ -87,7 +88,8 @@ export function estimateModelPoints(
     total += Math.max(0, images - (pricing.freeImages ?? 2)) * extra + refSeconds * refUnit
   }
   const taskPoints = Math.round((total + Number.EPSILON) * 1000)
-  return (taskPoints * count) / 1000
+  const feeMillis = options.videoTool ? 500 : 0 // 每条成片固定加收 0.5 积分
+  return ((taskPoints + feeMillis) * count) / 1000
 }
 
 export function formatModelPoints(points: number | null): string {

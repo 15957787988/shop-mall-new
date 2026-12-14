@@ -1,6 +1,8 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch, inject } from 'vue'
-import { Handle, Position, useVueFlow } from '@vue-flow/core'
+import { ref, computed, onBeforeUnmount, watch, inject } from 'vue'
+import { Handle, Position } from '@vue-flow/core'
+import { useMediaLayout } from '../../composables/useMediaLayout'
+import { mediaAspect } from '../../utils/mediaLayout.mjs'
 import { useFlowStore } from '../../stores/flowStore'
 import { uploadCanvasFile } from '../../utils/uploadFile'
 import { getGenCount, resolveVideoDimensionsFromSettings } from '../../utils/resolveNodeGenMeta'
@@ -36,7 +38,7 @@ onBeforeUnmount(() => {
   disposed = true
 })
 const message = useMessage()
-const { getNodes, updateNodeInternals } = useVueFlow()
+const { getNodes, refreshNodeInternals } = useMediaLayout(props)
 const uploading = ref(false)
 const fileInputRef = ref(null)
 const sourceOpen = ref(false)
@@ -58,6 +60,24 @@ const coverVisible = ref(!!props.data?.poster)
 // 以最近一次交互为准，已选中的节点在鼠标移出时也应暂停。
 const previewActive = ref(props.selected)
 useCanvasVideo(videoRef, props.id)
+
+// Only request posterless first frames near the viewport. play() can always start immediately.
+const nearViewport = ref(false)
+watch(playerRef, (element, _, cleanup) => {
+  nearViewport.value = false
+  if (!element) return
+  if (typeof IntersectionObserver === 'undefined') {
+    nearViewport.value = true
+    return
+  }
+  const observer = new IntersectionObserver(entries => {
+    if (element !== playerRef.value || !entries.some(entry => entry.isIntersecting)) return
+    nearViewport.value = true
+    observer.disconnect()
+  }, { rootMargin: '240px' })
+  observer.observe(element)
+  cleanup(() => observer.disconnect())
+}, { flush: 'post' })
 
 let requiresManualPlay = false
 
@@ -98,6 +118,7 @@ watch(videoRef, () => playVideo(), { flush: 'post' })
 watch(
   () => props.data?.src,
   () => {
+    videoAspect.value = ''
     requiresManualPlay = false
     coverVisible.value = !!props.data?.poster
     currentTime.value = 0
@@ -155,23 +176,6 @@ function formatVideoTime(value) {
 }
 
 const VIDEO_ACCEPT = 'video/mp4,video/quicktime,.mp4,.mov'
-
-function refreshNodeInternals() {
-  if (disposed) return
-  nextTick(() => {
-    if (disposed) return
-    updateNodeInternals(props.id)
-    nextTick(() => {
-      if (!disposed) store.syncNodeDimensions?.(props.id, getNodes.value)
-    })
-  })
-}
-
-onMounted(() => {
-  if (props.data?.src) {
-    refreshNodeInternals()
-  }
-})
 
 watch(
   [() => props.data?.src, () => props.data?.generating, () => props.data?.genError, () => props.data?.depthState, isUploading],
@@ -377,7 +381,7 @@ const isLegacyVideoWithoutHistory = computed(() => {
 })
 
 const wrapStyle = computed(() =>
-  videoAspect.value ? { aspectRatio: videoAspect.value } : undefined
+  ({ aspectRatio: videoAspect.value || mediaAspect(headerDimensions.value) })
 )
 </script>
 
@@ -422,6 +426,7 @@ const wrapStyle = computed(() =>
         @library="openLibrary"
       />
       <MediaSourceDialog
+        v-if="sourceOpen"
         v-model:open="sourceOpen"
         library-only
         :busy="isUploading"
@@ -463,11 +468,11 @@ const wrapStyle = computed(() =>
             :key="data.src"
             ref="videoRef"
             :src="data.src"
-            :poster="data.poster || undefined"
+
             class="node-video nodrag nopan nowheel"
             :muted="muted"
             playsinline
-            preload="auto"
+            :preload="nearViewport && !coverVisible ? 'metadata' : 'none'"
             @loadedmetadata="onVideoMeta"
             @loadeddata="syncVideoDuration($event.target); paintPausedFrame($event.target)"
             @durationchange="syncVideoDuration($event.target)"
@@ -480,6 +485,7 @@ const wrapStyle = computed(() =>
           <img
             v-if="coverVisible && data.poster"
             :src="data.poster"
+            loading="lazy" decoding="async"
             class="node-poster nodrag nopan nowheel"
             alt=""
             referrerpolicy="no-referrer"

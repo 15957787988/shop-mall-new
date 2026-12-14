@@ -38,20 +38,20 @@
       </main>
     </div>
 
-    <PointDetailModal
+    <PointDetailModal v-if="pointDetailOpen"
       :open="pointDetailOpen"
       :user-id="userInfo?.id"
       @close="pointDetailOpen = false"
     />
 
-    <VipModal
+    <VipModal v-if="vipOpen"
       :open="vipOpen"
       @close="vipOpen = false"
       @open-points="openPointsPurchase"
       @paid="refreshUserPoint"
     />
 
-    <PointsPurchaseModal
+    <PointsPurchaseModal v-if="purchaseMounted"
       :open="pointsPurchaseOpen"
       :points="userInfo?.point ?? 0"
       @close="pointsPurchaseOpen = false"
@@ -63,16 +63,17 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, defineAsyncComponent } from 'vue'
 import { useRoute } from 'vue-router'
 import TopBar from '@/components/layout/TopBar.vue'
 import SiteFooter from '@/components/layout/SiteFooter.vue'
 import LoginModal from '@/components/features/LoginModal.vue'
-import PointDetailModal from '@/components/features/PointDetailModal.vue'
-import VipModal from '@/components/features/VipModal.vue'
-import PointsPurchaseModal from '@/components/features/PointsPurchaseModal.vue'
 import { useAuth } from '@/composables/useAuth'
 import { useLiveMemberInfo } from '@/composables/useLiveMemberInfo'
+
+const PointDetailModal = defineAsyncComponent(() => import('@/components/features/PointDetailModal.vue'))
+const VipModal = defineAsyncComponent(() => import('@/components/features/VipModal.vue'))
+const PointsPurchaseModal = defineAsyncComponent(() => import('@/components/features/PointsPurchaseModal.vue'))
 
 withDefaults(
   defineProps<{
@@ -107,6 +108,7 @@ const {
 
 const pointDetailOpen = ref(false)
 const vipOpen = ref(false)
+const purchaseMounted = ref(false)
 const pointsPurchaseOpen = ref(false)
 
 function requireLogin(action: () => void) {
@@ -132,6 +134,7 @@ function openVip() {
 function openPointsPurchase() {
   requireLogin(() => {
     vipOpen.value = false
+    purchaseMounted.value = true
     pointsPurchaseOpen.value = true
   })
 }

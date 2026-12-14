@@ -14,6 +14,17 @@ import AppShell from '@/components/layout/AppShell.vue'
 const styles = getComputedStyle(document.documentElement)
 const color = (name: string) => styles.getPropertyValue(name).trim()
 const theme = {
+  components: {
+    Select: {
+      controlHeight: 38,
+      borderRadius: 9,
+      controlItemBgActive: '#efefef',
+      controlItemBgHover: '#f6f6f6',
+      colorBgElevated: '#fff',
+      colorText: '#191919',
+      fontWeightStrong: 600,
+    },
+  },
   token: {
     colorPrimary: color('--color-creative-violet'),
     colorPrimaryHover: color('--color-accent-hover'),

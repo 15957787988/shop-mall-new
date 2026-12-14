@@ -124,44 +124,28 @@
           class="model-icon"
           aria-hidden="true"
         />
-        <select
-          v-model="selectedModel"
-          aria-label="生成模型"
+        <a-select
+          v-bind="selectProps"
+          v-model:value="selectedModel"
           class="model-select"
+          aria-label="生成模型"
+          :options="modelOptions"
           @change="onSettingsChange"
-        >
-          <option
-            v-for="m in activeModels"
-            :key="m.id"
-            :value="m.id"
-            :disabled="isModelDisabled(m)"
-          >
-            {{ m.name }}{{ isModelDisabled(m) ? '（不支持当前素材数量）' : '' }}
-          </option>
-        </select>
+        />
       </div>
 
       <!-- Middle: params based on mode -->
       <div class="toolbar-mid">
         <!-- Image params -->
         <template v-if="currentMode === 'image'">
-          <select v-model="imageRatio" class="param-select" aria-label="图片比例">
-            <option v-for="r in imageRatios" :key="r" :value="r">{{ r }}</option>
-          </select>
-          <select
-            v-if="imageResolutions.length"
-            v-model="imageRes"
-            class="param-select"
-            aria-label="分辨率"
-          >
-            <option v-for="r in imageResolutions" :key="r" :value="r">{{ r }}</option>
-          </select>
-          <select v-if="currentModel?.model === 'gpt-image-2.6-ext'" v-model="imageOutputFormat" class="param-select" aria-label="输出格式">
-            <option v-for="format in ['png','jpeg','webp','svg','gif']" :key="format" :value="format">{{ format }}</option>
-          </select>
-          <select v-model="imageCount" class="param-select count-select">
-            <option v-for="n in 10" :key="n" :value="n"># {{ n }}次</option>
-          </select>
+          <a-select v-bind="selectProps" v-model:value="imageRatio" aria-label="图片比例"
+            :options="imageRatios.map(toOption)" />
+          <a-select v-if="imageResolutions.length" v-bind="selectProps" v-model:value="imageRes"
+            aria-label="分辨率" :options="imageResolutions.map(toOption)" />
+          <a-select v-if="currentModel?.model === 'gpt-image-2.6-ext'" v-bind="selectProps"
+            v-model:value="imageOutputFormat" aria-label="输出格式" :options="formatOptions" />
+          <a-select v-bind="selectProps" v-model:value="imageCount" aria-label="图片生成次数"
+            :options="countOptions" />
         </template>
 
         <!-- Video params -->
@@ -251,9 +235,8 @@
               <span class="video-settings-chevron" aria-hidden="true">▾</span>
             </button>
           </a-popover>
-          <select v-model="videoCount" class="param-select count-select" @change="onSettingsChange">
-            <option v-for="n in 10" :key="n" :value="n"># {{ n }}次</option>
-          </select>
+          <a-select v-bind="selectProps" v-model:value="videoCount" aria-label="视频生成次数"
+            :options="countOptions" @change="onSettingsChange" />
         </template>
 
         <!-- Text: no extra params -->
@@ -1395,6 +1378,24 @@ const activeModels = computed(() => {
   if (currentMode.value === 'video') return videoModels.value
   return textModels.value
 })
+
+const selectProps = {
+  class: 'canvas-generation-select nodrag nopan nowheel',
+  popupClassName: 'canvas-generation-menu nowheel',
+  virtual: false,
+  listHeight: 260
+}
+const toOption = value => ({ value, label: value })
+const formatOptions = ['png', 'jpeg', 'webp', 'svg', 'gif'].map(toOption)
+const countOptions = Array.from({ length: 10 }, (_, i) => ({ value: i + 1, label: `# ${i + 1}次` }))
+const modelOptions = computed(() => activeModels.value.map(model => {
+  const disabled = isModelDisabled(model)
+  return {
+    value: model.id,
+    label: model.name + (disabled ? '（不支持当前素材数量）' : ''),
+    disabled
+  }
+}))
 
 const selectedModel = ref('')
 
@@ -3406,7 +3407,7 @@ const panelStyle = computed(() => {
   align-items: center;
   gap: 4px;
   min-width: 0;
-  max-width: 140px;
+  max-width: 180px;
 }
 
 .video-settings-icon {
@@ -3459,46 +3460,37 @@ const panelStyle = computed(() => {
   flex-shrink: 0;
 }
 
-.model-select {
-  background: $border-default;
-  border: 1px solid $text-faint;
-  border-radius: $radius-sm;
-  color: $text-primary;
-  font-size: 12px;
-  padding: 0 32px 0 12px;
-  height: 34px;
-  box-sizing: border-box;
-  outline: none;
-  cursor: pointer;
-  font-family: inherit;
-  max-width: 160px;
+.canvas-generation-select.ant-select {
+  min-width: 94px;
+  height: 36px;
+  font-size: 14px;
 
-  &:focus {
-    border-color: $accent-text;
+  &.model-select {
+    width: 180px;
+  }
+
+  :deep(.ant-select-selector) {
+    height: 36px;
+    align-items: center;
+    padding-inline: 12px;
+    background: $bg-surface;
+    border: 1px solid $text-faint;
+    border-radius: 8px;
+    color: $text-primary;
+  }
+
+  :deep(.ant-select-arrow) { color: $text-dim; }
+  &.ant-select-focused :deep(.ant-select-selector) {
+    border-color: $text-secondary;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.18);
   }
 }
 
-select.model-select,
-select.param-select {
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='m3 4.5 3 3 3-3' fill='none' stroke='%23c9cdd8' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 10px center;
-}
 .model-icon {
   width: 18px;
   height: 18px;
   color: $text-secondary;
   flex-shrink: 0;
-}
-.model-select option,
-.param-select option {
-  background: $border-default;
-  color: $text-primary;
-}
-.model-select option:disabled,
-.param-select option:disabled {
-  color: $text-faint;
 }
 .submit-btn:focus-visible {
   outline: 2px solid $accent-text;
@@ -3527,13 +3519,13 @@ select.param-select {
 }
 
 .param-select {
-  background: $border-default;
+  background: $bg-surface;
   border: 1px solid $text-faint;
-  border-radius: $radius-sm;
+  border-radius: 8px;
   color: $text-primary;
-  font-size: 12px;
-  padding: 0 32px 0 12px;
-  height: 34px;
+  font-size: 14px;
+  padding: 0 12px;
+  height: 36px;
   box-sizing: border-box;
   outline: none;
   cursor: pointer;
@@ -3542,10 +3534,6 @@ select.param-select {
   &:focus {
     border-color: $accent-text;
   }
-}
-
-.count-select {
-  min-width: 64px;
 }
 
 .param-btn {
@@ -3640,6 +3628,30 @@ select.param-select {
 </style>
 
 <style lang="scss">
+// 深色画布菜单独立于用户端浅色 Select 主题。
+.canvas-generation-menu.ant-select-dropdown {
+  background: $bg-surface;
+  border: 1px solid $border-default;
+  border-radius: $radius-md;
+
+  .ant-select-item { color: $text-primary; }
+  .ant-select-item-option-active:not(.ant-select-item-option-disabled) {
+    background: $border-default;
+  }
+  .ant-select-item-option-selected:not(.ant-select-item-option-disabled) {
+    background: $accent-primary;
+    color: $text-primary;
+    font-weight: 600;
+  }
+  .ant-select-item-option-disabled { color: $text-faint; }
+  .ant-select-item-option-state { color: $text-primary; }
+}
+
+.canvas-generation-menu .ant-select-item-option-content {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .canvas-video-settings-popover.ant-popover {
   .ant-popover-inner {
     background: #000;

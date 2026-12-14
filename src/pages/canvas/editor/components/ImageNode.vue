@@ -1,6 +1,8 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
-import { Handle, Position, useVueFlow } from '@vue-flow/core'
+import { ref, computed, onBeforeUnmount, watch } from 'vue'
+import { Handle, Position } from '@vue-flow/core'
+import { useMediaLayout } from '../../composables/useMediaLayout'
+import { mediaAspect } from '../../utils/mediaLayout.mjs'
 import { useFlowStore } from '../../stores/flowStore'
 import { uploadCanvasFile } from '../../utils/uploadFile'
 import { getGenCount, resolveImageDimensionsFromSettings } from '../../utils/resolveNodeGenMeta'
@@ -25,7 +27,7 @@ const props = defineProps({
 const store = useFlowStore()
 let disposed = false
 onBeforeUnmount(() => { disposed = true })
-const { getNodes, updateNodeInternals } = useVueFlow()
+const { getNodes, refreshNodeInternals } = useMediaLayout(props)
 const message = useMessage()
 const uploading = ref(false)
 const fileInputRef = ref(null)
@@ -34,23 +36,6 @@ const route = useRoute()
 const isUploading = computed(() => uploading.value || !!props.data?.uploading)
 
 const IMAGE_ACCEPT = 'image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp'
-
-function refreshNodeInternals() {
-  if (disposed) return
-  nextTick(() => {
-    if (disposed) return
-    updateNodeInternals(props.id)
-    nextTick(() => {
-      if (!disposed) store.syncNodeDimensions(props.id, getNodes.value)
-    })
-  })
-}
-
-onMounted(() => {
-  if (props.data?.src) {
-    refreshNodeInternals()
-  }
-})
 
 const isGenMode = computed(() => props.type === 'imageGenNode' || props.type === 'imageNode')
 const isUploadMode = computed(() => props.type === 'imageUploadNode')
@@ -92,7 +77,8 @@ function onImageLoad(e) {
   if (disposed) return
   const img = e?.target
   if (img?.naturalWidth && img?.naturalHeight) {
-    patchData({ dimensions: `${img.naturalWidth} x ${img.naturalHeight}` })
+    const dimensions = `${img.naturalWidth} x ${img.naturalHeight}`
+    if (dimensions !== props.data.dimensions) patchData({ dimensions })
   }
   refreshNodeInternals()
 }
@@ -207,6 +193,7 @@ function onLocalFileChange(e) {
         @library="openLibrary"
       />
       <MediaSourceDialog
+        v-if="sourceOpen"
         v-model:open="sourceOpen"
         library-only
         :busy="isUploading"
@@ -236,6 +223,9 @@ function onLocalFileChange(e) {
             :src="data.src"
             :alt="data.alt || '图片'"
             class="node-image"
+            loading="lazy"
+            decoding="async"
+            :style="{ aspectRatio: mediaAspect(data.dimensions) }"
             referrerpolicy="no-referrer"
             @load="onImageLoad"
             @error="(e) => e.target.classList.add('img-error')"

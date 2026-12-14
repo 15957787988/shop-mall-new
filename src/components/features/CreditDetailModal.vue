@@ -120,6 +120,7 @@ watch(
     if (!open) return
     pageNo.value = 1
     void fetchRecords()
-  }
+  },
+  { immediate: true },
 )
 </script>

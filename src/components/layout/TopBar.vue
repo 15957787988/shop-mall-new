@@ -50,16 +50,16 @@
         @logout="onLogoutClick"
       />
     </div>
-    <CreditDetailModal :open="chargeOpen" @close="chargeOpen = false" />
+    <CreditDetailModal v-if="chargeOpen" :open="chargeOpen" @close="chargeOpen = false" />
   </header>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, defineAsyncComponent } from 'vue'
 import { useRoute } from 'vue-router'
 import { PartitionOutlined, StarOutlined } from '@ant-design/icons-vue'
 import UserMenu from '@/components/features/UserMenu.vue'
-import CreditDetailModal from '@/components/features/CreditDetailModal.vue'
+const CreditDetailModal = defineAsyncComponent(() => import('@/components/features/CreditDetailModal.vue'))
 import { BRAND_NAME } from '@/lib/brand'
 import type { MemberInfo } from '@/components/layout/api'
 

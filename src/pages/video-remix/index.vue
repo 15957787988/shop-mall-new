@@ -397,6 +397,7 @@ const durationMax = computed(() =>
 )
 const estimatedPoints = computed(() =>
   estimateModelPoints(currentModel.value, {
+    videoTool: 'video-remix',
     resolution: resolution.value,
     ratio: aspect.value,
     duration: duration.value,

@@ -1,3 +1,4 @@
+import { syncMediaSizes } from '../utils/mediaLayout.mjs'
 // 画布核心 Store：VueFlow 节点/边的数据源，所有节点操作均通过此 store 进行
 import { defineStore } from 'pinia'
 import { isDepthPendingNode } from '../utils/videoDepth'
@@ -332,28 +333,12 @@ export const useFlowStore = defineStore('flow', () => {
 
   /** 图片节点渲染后同步实测尺寸，并去掉锁死的 style.height */
   function syncNodeDimensions(id, liveNodes) {
-    if (!canEditNode(id)) return
+    syncMediaDimensions([id], liveNodes)
+  }
+
+  function syncMediaDimensions(ids, liveNodes) {
     const live = resolveLiveNodes(liveNodes)
-    const vf = live?.find((n) => n.id === id)
-    if (!vf?.dimensions) return
-    const cur = nodes.value.find((n) => n.id === id)
-    if (!cur) return
-    const w = vf.dimensions.width
-    const h = vf.dimensions.height
-    const sameSize = cur.dimensions?.width === w && cur.dimensions?.height === h
-    const heightLocked =
-      cur.style != null && Object.prototype.hasOwnProperty.call(cur.style, 'height')
-    if (sameSize && !heightLocked) return
-    nodes.value = nodes.value.map((n) => {
-      if (n.id !== id) return n
-      const style = n.style ? { ...n.style } : undefined
-      if (style) delete style.height
-      return {
-        ...n,
-        dimensions: { ...n.dimensions, ...vf.dimensions },
-        style: style && Object.keys(style).length ? style : undefined
-      }
-    })
+    if (live && ids.length) nodes.value = syncMediaSizes(nodes.value, live, ids, canEditNode)
   }
 
   /** 拖拽/缩放结束后，把 VueFlow 内部坐标与尺寸写回 store */
@@ -903,6 +888,7 @@ export const useFlowStore = defineStore('flow', () => {
     registerLiveNodesGetter,
     syncLivePositions,
     syncNodeDimensions,
+    syncMediaDimensions,
     snapEnabled,
     gridSize,
     showGrid,

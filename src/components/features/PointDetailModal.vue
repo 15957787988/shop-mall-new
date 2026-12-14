@@ -100,5 +100,6 @@ watch(
       void fetchRecords()
     }
   },
+  { immediate: true },
 )
 </script>

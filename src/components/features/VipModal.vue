@@ -114,6 +114,7 @@ watch(
   (open) => {
     if (open) void fetchVipList()
   },
+  { immediate: true },
 )
 </script>
 

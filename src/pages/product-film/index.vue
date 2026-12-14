@@ -449,6 +449,7 @@ const minDuration = computed(() => Math.max(4, currentModel.value?.pricing?.minD
 const maxDuration = computed(() => Math.min(30, currentModel.value?.pricing?.maxDuration || 15))
 const points = computed(() =>
   estimateModelPoints(currentModel.value, {
+    videoTool: 'product-film',
     resolution: resolution.value,
     ratio: ratio.value,
     duration: duration.value,

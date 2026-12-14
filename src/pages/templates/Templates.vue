@@ -27,11 +27,12 @@
         />
         <div class="templates-page__sort">
           <span>排序</span>
-          <select v-model="sort" class="templates-page__sort-select">
-            <option v-for="item in catalog.filterOptions.sorts" :key="item" :value="item">
-              {{ item }}
-            </option>
-          </select>
+          <a-select
+            v-model:value="sort"
+            class="templates-page__sort-select"
+            aria-label="模板排序"
+            :options="catalog.filterOptions.sorts.map(item => ({ value: item, label: item }))"
+          />
         </div>
       </div>
 
@@ -214,12 +215,7 @@ const visiblePages = computed(() => {
   }
 
   &__sort-select {
-    padding: 6px 12px;
-    border-radius: 6px;
-    border: 1px solid var(--color-border-whisper);
-    background: var(--color-surface-0);
-    font-size: 12px;
-    outline: none;
+    min-width: 128px;
   }
 
   &__count {

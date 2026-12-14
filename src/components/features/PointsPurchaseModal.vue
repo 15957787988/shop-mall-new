@@ -319,6 +319,7 @@ watch(
       stopPolling()
     }
   },
+  { immediate: true },
 )
 
 onUnmounted(stopPolling)

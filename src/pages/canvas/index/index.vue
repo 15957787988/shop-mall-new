@@ -8,20 +8,18 @@
         >
           精选模板
         </button>
-        <button
-          :class="['tab-btn', { active: activeTab === 'mine' }]"
-          @click="switchTab('mine')"
-        >
+        <button :class="['tab-btn', { active: activeTab === 'mine' }]" @click="switchTab('mine')">
           我的画布
         </button>
       </div>
     </header>
 
-    <section v-if="activeTab === 'templates' && !canBrowseTemplates" class="template-login-state"
-      ><h3>登录后浏览精选模板</h3><p>找到适合你的商品模板，一键复制到画布开始创作。</p
-      ><button type="button" class="login-btn" @click="openLogin()">登录，探索模板</button
-      ><button type="button" @click="router.push('/templates')">先看看灵感案例</button></section
-    >
+    <section v-if="activeTab === 'templates' && !canBrowseTemplates" class="template-login-state">
+      <h3>登录后浏览精选模板</h3>
+      <p>找到适合你的商品模板，一键复制到画布开始创作。</p>
+      <button type="button" class="login-btn" @click="openLogin()">登录，探索模板</button
+      ><button type="button" @click="router.push('/templates')">先看看灵感案例</button>
+    </section>
     <section v-else-if="activeTab === 'templates'" class="tpl-section">
       <div class="filter-row">
         <div class="search-wrap">
@@ -65,9 +63,10 @@
         aria-label="正在加载模板"
         aria-busy="true"
       >
-        <div v-for="n in 10" :key="n" class="tpl-card skeleton-card"
-          ><div class="cover"></div><div class="skeleton-title"></div
-        ></div>
+        <div v-for="n in 10" :key="n" class="tpl-card skeleton-card">
+          <div class="cover"></div>
+          <div class="skeleton-title"></div>
+        </div>
       </div>
       <div v-else-if="templates.length" class="card-grid">
         <article
@@ -104,23 +103,33 @@
           </div>
         </article>
       </div>
-      <div v-else-if="templatesError" class="empty-state"
-        >模板加载失败，<button class="retry-btn" @click="loadTemplates(true)">点击重试</button></div
-      >
-      <div v-else class="empty-state">没有找到匹配的模板 </div>
-      <div v-if="templatesError && templates.length" class="load-more-tip"
-        ><button class="retry-btn" @click="loadTemplates(false)">加载失败，点击重试</button></div
-      >
+      <div v-else-if="templatesError" class="empty-state">
+        模板加载失败，<button class="retry-btn" @click="loadTemplates(true)">点击重试</button>
+      </div>
+      <div v-else class="empty-state">没有找到匹配的模板</div>
+      <div v-if="templatesError && templates.length" class="load-more-tip">
+        <button class="retry-btn" @click="loadTemplates(false)">加载失败，点击重试</button>
+      </div>
       <div v-else-if="templatesLoadingMore" class="load-more-tip">加载中…</div>
       <div v-else-if="templates.length && !templatesHasMore" class="load-more-tip">没有更多了</div>
     </section>
 
     <section v-else class="mine-section">
       <div class="mine-grid">
-        <button v-if="projectPage === 1" type="button" class="mine-card create" @click="openCreateDialog">
+        <button
+          v-if="projectPage === 1"
+          type="button"
+          class="mine-card create"
+          @click="openCreateDialog"
+        >
           <span class="cover">
             <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 12h16M12 4v16" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+              <path
+                d="M4 12h16M12 4v16"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+              />
             </svg>
           </span>
           <span class="title">新建画布</span>
@@ -133,38 +142,46 @@
           tabindex="0"
           :aria-label="`打开画布：${p.title}`"
           @keydown.enter.self="router.push({ path: '/canvas', query: { projectId: p.id } })"
-          @keydown.space.self.prevent="
-            router.push({ path: '/canvas', query: { projectId: p.id } })
-          "
+          @keydown.space.self.prevent="router.push({ path: '/canvas', query: { projectId: p.id } })"
           @click="router.push({ path: '/canvas', query: { projectId: p.id } })"
         >
           <div class="cover">
-            <GalleryMedia v-if="p.cover" :source="p.cover" :autoplay="false" :disabled="!pageActive" />
-            <svg v-else width="20" height="20" viewBox="0 0 20 20" fill="none"
-              stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <GalleryMedia
+              v-if="p.cover"
+              :source="p.cover"
+              :autoplay="false"
+              :disabled="!pageActive"
+            />
+            <svg
+              v-else
+              width="20"
+              height="20"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              aria-hidden="true"
+            >
               <circle cx="4" cy="10" r="2.3" />
               <circle cx="16" cy="4" r="2.3" />
               <circle cx="16" cy="16" r="2.3" />
               <path d="M6.3 10C11 10 9 4 13.7 4M6.3 10C11 10 9 16 13.7 16" />
             </svg>
             <div class="hover-actions" @click.stop>
-              <button type="button" title="编辑标题" aria-label="编辑标题" @click="renameMine(p)"
-                ><Icon icon="lucide:pencil" :size="14"
-              /></button>
-              <button
-                type="button"
-                title="复制"
-                aria-label="复制画布"
-                @click="copyMine(p, $event)"
-                ><Icon icon="lucide:copy" :size="14"
-              /></button>
+              <button type="button" title="编辑标题" aria-label="编辑标题" @click="renameMine(p)">
+                <Icon icon="lucide:pencil" :size="14" />
+              </button>
+              <button type="button" title="复制" aria-label="复制画布" @click="copyMine(p, $event)">
+                <Icon icon="lucide:copy" :size="14" />
+              </button>
               <button
                 type="button"
                 title="删除"
                 aria-label="删除画布"
                 @click="deleteMine(p, $event)"
-                ><Icon icon="lucide:trash-2" :size="14"
-              /></button>
+              >
+                <Icon icon="lucide:trash-2" :size="14" />
+              </button>
             </div>
           </div>
           <div class="title" :title="p.title">{{ p.title || '未命名' }}</div>
@@ -172,7 +189,11 @@
         </article>
       </div>
       <div v-if="projectsLoading" class="load-more-tip">加载中…</div>
-      <button v-else-if="failedProjectPage" class="retry-btn" @click="loadProjectPage(failedProjectPage)">
+      <button
+        v-else-if="failedProjectPage"
+        class="retry-btn"
+        @click="loadProjectPage(failedProjectPage)"
+      >
         重试加载
       </button>
       <a-pagination
@@ -224,7 +245,12 @@
               :enabled="pageActive"
               controls
             />
-            <img v-else :src="detail.previewUrl || detail.cover" alt="" referrerpolicy="no-referrer" />
+            <img
+              v-else
+              :src="detail.previewUrl || detail.cover"
+              alt=""
+              referrerpolicy="no-referrer"
+            />
           </div>
           <div class="detail-info">
             <h2 class="detail-title">{{ detail.title }}</h2>
@@ -286,7 +312,7 @@ const {
   projects,
   loading: projectsLoading,
   currentPage: projectPage,
-  total: projectTotal
+  total: projectTotal,
 } = storeToRefs(projectStore)
 
 const PAGE_SIZE = 15
@@ -381,7 +407,7 @@ async function confirmCreate() {
 async function renameMine(p) {
   try {
     const { value } = await ElMessageBox.prompt('画布名称', '编辑标题', {
-      inputValue: p.title || p.name
+      inputValue: p.title || p.name,
     })
     const name = (value || '').trim()
     if (!name) return
@@ -470,7 +496,7 @@ async function loadTemplates(reset = true) {
       keyword: keyword.value,
       categoryId: selectedCategoryId.value,
       current,
-      size: PAGE_SIZE
+      size: PAGE_SIZE,
     })
     if (requestId !== templateRequest) return
     const list = res?.list ?? []
@@ -504,8 +530,14 @@ async function loadProjectPage(page = 1) {
 }
 
 function onGalleryNativeScroll(event) {
-  if (activeTab.value !== 'templates' || templatesError.value || templatesLoading.value ||
-      templatesLoadingMore.value || !templatesHasMore.value) return
+  if (
+    activeTab.value !== 'templates' ||
+    templatesError.value ||
+    templatesLoading.value ||
+    templatesLoadingMore.value ||
+    !templatesHasMore.value
+  )
+    return
   const el = event.target
   if (el.scrollHeight - el.scrollTop - el.clientHeight <= 120) loadTemplates(false)
 }
@@ -537,8 +569,7 @@ onMounted(() => {
   if (activeTab.value === 'templates') {
     loadCategories()
     loadTemplates()
-  } else if (getAccessToken())
-    loadProjectPage()
+  } else if (getAccessToken()) loadProjectPage()
 })
 
 onActivated(() => {
@@ -594,7 +625,6 @@ async function onClone(tpl) {
 }
 </script>
 <style lang="scss" scoped>
-
 .retry-btn {
   color: $accent-text;
   background: transparent;
@@ -1138,7 +1168,7 @@ html.consumer-theme .gallery .search-wrap .search-input:focus-visible {
     padding: 4px 10px;
     border-radius: 100px;
     background: rgba($accent-primary, 0.1);
-    color: $accent-text;
+    color: #000;
     border: 1px solid rgba($accent-primary, 0.27);
   }
 }
@@ -1393,7 +1423,12 @@ html.consumer-theme .gallery .search-wrap .search-input:focus-visible {
   color: var(--color-creative-violet);
 }
 .skeleton-card .cover {
-  background: linear-gradient(120deg, var(--color-surface-2), var(--color-surface-0), var(--color-surface-2));
+  background: linear-gradient(
+    120deg,
+    var(--color-surface-2),
+    var(--color-surface-0),
+    var(--color-surface-2)
+  );
 }
 .skeleton-title {
   background: var(--color-surface-2);
@@ -1464,9 +1499,16 @@ html.consumer-theme .gallery .search-wrap .search-input:focus-visible {
   max-width: var(--layout-content-width);
   margin-inline: auto;
 
-  @media (max-width: 1199px) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  @media (max-width: 959px) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  @media (max-width: 767px) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; }
+  @media (max-width: 1199px) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  @media (max-width: 959px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  @media (max-width: 767px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 12px;
+  }
 }
 
 .mine-card {
@@ -1516,8 +1558,12 @@ html.consumer-theme .gallery .search-wrap .search-input:focus-visible {
     }
   }
 
-  &:hover .cover { outline: 1px solid var(--color-ink-quaternary); }
-  &:hover .hover-actions { opacity: 1; }
+  &:hover .cover {
+    outline: 1px solid var(--color-ink-quaternary);
+  }
+  &:hover .hover-actions {
+    opacity: 1;
+  }
 }
 
 .hover-actions button {
