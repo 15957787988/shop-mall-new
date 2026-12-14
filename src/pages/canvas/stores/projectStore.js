@@ -37,43 +37,36 @@ function upsertLocal(listRef, project) {
   listRef.value = [project, ...listRef.value.filter((p) => String(p.id) !== id)]
 }
 
-const PAGE_SIZE = 15
+export const PROJECT_PAGE_SIZE = 20
 
 export const useProjectStore = defineStore('canvas_projects', () => {
   const projects = ref([])
   const loading = ref(false)
-  const loadingMore = ref(false)
-  const hasMore = ref(true)
+  const total = ref(0)
   const currentPage = ref(1)
+  let listRequest = 0
 
-  async function fetchProjects(reset = true) {
-    if (reset) {
-      currentPage.value = 1
-      hasMore.value = true
-      loading.value = true
-      loadingMore.value = false
-      projects.value = []
-    } else {
-      if (!hasMore.value || loading.value || loadingMore.value) return
-      loadingMore.value = true
-    }
+  async function fetchProjects(page = 1) {
+    const requestId = ++listRequest
+    loading.value = true
     try {
-      const page = reset ? 1 : currentPage.value + 1
-      const res = await projectApi.list(page, PAGE_SIZE)
-      const list = (res?.list ?? []).map(normalizeDoc)
-      projects.value = reset ? list : [...projects.value, ...list]
+      // 新建入口占首页首格。接口固定每页 20 条，后续页从上一接口页的末条开始。
+      const [res, previous] = await Promise.all([
+        projectApi.list(page, PROJECT_PAGE_SIZE),
+        page > 1 ? projectApi.list(page - 1, PROJECT_PAGE_SIZE) : null,
+      ])
+      if (requestId !== listRequest) return
+      const count = Number(res.total)
+      const lastPage = Math.max(1, Math.ceil((count + 1) / PROJECT_PAGE_SIZE))
+      if (page > lastPage) return await fetchProjects(lastPage)
+      const items = res.list.slice(0, PROJECT_PAGE_SIZE - 1)
+      if (previous) items.unshift(...previous.list.slice(PROJECT_PAGE_SIZE - 1))
+      projects.value = items.map(normalizeDoc)
       currentPage.value = page
-      const total = res?.total
-      hasMore.value =
-        total != null ? projects.value.length < total : list.length >= PAGE_SIZE
+      total.value = count
     } finally {
-      loading.value = false
-      loadingMore.value = false
+      if (requestId === listRequest) loading.value = false
     }
-  }
-
-  function loadMoreProjects() {
-    return fetchProjects(false)
   }
 
   function getProject(id) {
@@ -179,10 +172,9 @@ export const useProjectStore = defineStore('canvas_projects', () => {
   return {
     projects,
     loading,
-    loadingMore,
-    hasMore,
+    total,
+    currentPage,
     fetchProjects,
-    loadMoreProjects,
     fetchProject,
     getProject,
     createProject,

@@ -47,7 +47,7 @@ const videoAspect = ref('')
 const videoRef = ref(null)
 const playerRef = ref(null)
 const playing = ref(false)
-const muted = ref(true)
+const muted = ref(false)
 const currentTime = ref(0)
 const mediaDuration = ref(0)
 const playbackDuration = computed(() => {
@@ -55,41 +55,50 @@ const playbackDuration = computed(() => {
   return Number.isFinite(duration) && duration > 0 ? duration : 0
 })
 const coverVisible = ref(!!props.data?.poster)
-const pointerLeft = ref(false)
+// 以最近一次交互为准，已选中的节点在鼠标移出时也应暂停。
+const previewActive = ref(props.selected)
 useCanvasVideo(videoRef, props.id)
 
-function playSelectedVideo() {
-  if (!props.selected || pointerLeft.value) return
-  videoRef.value?.play()?.catch(() => {})
+let requiresManualPlay = false
+
+function onVideoEnded(event) {
+  if (event.target !== videoRef.value) return
+  requiresManualPlay = true
+  playing.value = false
+  event.target.currentTime = 0
+  currentTime.value = 0
 }
 
-watch(
-  [videoRef, () => props.selected],
-  ([video, selected], previous = []) => {
-    if (selected && !previous[1]) pointerLeft.value = false
-    if (!video) return
-    if (selected) {
-      playSelectedVideo()
-    } else {
-      video.pause()
-    }
-  },
-  { immediate: true, flush: 'post' }
-)
+function playVideo(manual = false) {
+  if (requiresManualPlay && !manual) return
+  const video = videoRef.value
+  if (!previewActive.value || !video) return
+  // 浏览器阻止有声自动播放时保持暂停，等待用户点击播放。
+  video.play().catch(() => {
+    if (video === videoRef.value && video.paused) playing.value = false
+  })
+}
 
 function onVideoEnter() {
-  pointerLeft.value = false
-  playSelectedVideo()
+  previewActive.value = true
+  playVideo()
 }
 
 function onVideoLeave() {
-  pointerLeft.value = true
+  previewActive.value = false
   videoRef.value?.pause()
 }
+
+watch(() => props.selected, (selected) => {
+  if (selected) onVideoEnter()
+  else onVideoLeave()
+})
+watch(videoRef, () => playVideo(), { flush: 'post' })
 
 watch(
   () => props.data?.src,
   () => {
+    requiresManualPlay = false
     coverVisible.value = !!props.data?.poster
     currentTime.value = 0
     mediaDuration.value = 0
@@ -99,12 +108,8 @@ watch(
 
 watch(() => props.data?.poster, poster => { coverVisible.value = !!poster && !playing.value })
 
-function playFromCover() {
-  playSelectedVideo()
-}
-
 function onVideoPlay() {
-  if (!props.selected || pointerLeft.value) {
+  if (!previewActive.value) {
     videoRef.value?.pause()
     return
   }
@@ -115,7 +120,7 @@ function onVideoPlay() {
 function togglePlayback() {
   const video = videoRef.value
   if (!video) return
-  if (video.paused) playSelectedVideo()
+  if (video.paused) playVideo(true)
   else video.pause()
 }
 
@@ -460,14 +465,14 @@ const wrapStyle = computed(() =>
             :src="data.src"
             :poster="data.poster || undefined"
             class="node-video nodrag nopan nowheel"
-            muted
-            loop
+            :muted="muted"
             playsinline
             preload="auto"
             @loadedmetadata="onVideoMeta"
             @loadeddata="syncVideoDuration($event.target); paintPausedFrame($event.target)"
             @durationchange="syncVideoDuration($event.target)"
             @play="onVideoPlay"
+            @ended="onVideoEnded"
             @pause="playing = false"
             @timeupdate="currentTime = $event.target.currentTime; syncVideoDuration($event.target)"
             @volumechange="muted = $event.target.muted"
@@ -478,14 +483,14 @@ const wrapStyle = computed(() =>
             class="node-poster nodrag nopan nowheel"
             alt=""
             referrerpolicy="no-referrer"
-            @click="playFromCover"
+            @click="onVideoEnter"
             @error="coverVisible = false"
           />
           <div class="vid-controls nodrag nopan" @pointerdown.stop>
             <button type="button" class="overlay-btn overlay-btn-del" aria-label="移除视频" title="移除视频" @click.stop="clearVideo"><DeleteOutlined /></button>
             <button type="button" class="overlay-btn fullscreen-exit" aria-label="退出全屏" @click.stop="toggleFullscreen">✕ 退出全屏</button>
           </div>
-          <div class="player-controls nodrag nopan nowheel" @pointerdown.stop @click.stop @dblclick.stop>
+          <div v-show="previewActive" class="player-controls nodrag nopan nowheel" @pointerdown.stop @click.stop @dblclick.stop>
             <button type="button" :aria-label="playing ? '暂停' : '播放'" @click="togglePlayback">{{ playing ? '❚❚' : '▶' }}</button>
             <span>{{ formatVideoTime(currentTime) }}</span>
             <div class="player-progress">

@@ -116,67 +116,77 @@
     </section>
 
     <section v-else class="mine-section">
-      <div class="mine-count">{{ projectsLoading ? '加载中…' : `${projects.length} 个画布` }}</div>
-      <div v-for="g in mineGroupsWithCreate" :key="g.key" class="date-group">
-        <h4>{{ g.key }}</h4>
-        <div class="card-grid">
-          <article
-            v-if="g.showCreate"
-            class="mine-card create"
-            role="button"
-            tabindex="0"
-            aria-label="新建画布"
-            @keydown.enter="openCreateDialog"
-            @keydown.space.prevent="openCreateDialog"
-            @click="openCreateDialog"
-          >
-            <span class="plus-circle">+</span>
-            <span>新建</span>
-          </article>
-          <article
-            v-for="p in g.items"
-            :key="p.id"
-            class="mine-card"
-            role="button"
-            tabindex="0"
-            :aria-label="`打开画布：${p.title}`"
-            @keydown.enter.self="router.push({ path: '/canvas', query: { projectId: p.id } })"
-            @keydown.space.self.prevent="
-              router.push({ path: '/canvas', query: { projectId: p.id } })
-            "
-            @click="router.push({ path: '/canvas', query: { projectId: p.id } })"
-          >
-            <div class="cover">
-              <GalleryMedia :source="p.cover" :autoplay="false" :disabled="!pageActive" />
-              <div class="hover-actions" @click.stop>
-                <button type="button" title="编辑标题" aria-label="编辑标题" @click="renameMine(p)"
-                  ><Icon icon="lucide:pencil" :size="14"
-                /></button>
-                <button
-                  type="button"
-                  title="复制"
-                  aria-label="复制画布"
-                  @click="copyMine(p, $event)"
-                  ><Icon icon="lucide:copy" :size="14"
-                /></button>
-                <button
-                  type="button"
-                  title="删除"
-                  aria-label="删除画布"
-                  @click="deleteMine(p, $event)"
-                  ><Icon icon="lucide:trash-2" :size="14"
-                /></button>
-              </div>
-              <div class="footer">
-                <div class="title">{{ p.title }}</div>
-                <div class="time">{{ p.updatedAt }}</div>
-              </div>
+      <div class="mine-grid">
+        <button v-if="projectPage === 1" type="button" class="mine-card create" @click="openCreateDialog">
+          <span class="cover">
+            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 12h16M12 4v16" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+            </svg>
+          </span>
+          <span class="title">新建画布</span>
+        </button>
+        <article
+          v-for="p in sortedProjects"
+          :key="p.id"
+          class="mine-card"
+          role="button"
+          tabindex="0"
+          :aria-label="`打开画布：${p.title}`"
+          @keydown.enter.self="router.push({ path: '/canvas', query: { projectId: p.id } })"
+          @keydown.space.self.prevent="
+            router.push({ path: '/canvas', query: { projectId: p.id } })
+          "
+          @click="router.push({ path: '/canvas', query: { projectId: p.id } })"
+        >
+          <div class="cover">
+            <GalleryMedia v-if="p.cover" :source="p.cover" :autoplay="false" :disabled="!pageActive" />
+            <svg v-else width="20" height="20" viewBox="0 0 20 20" fill="none"
+              stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <circle cx="4" cy="10" r="2.3" />
+              <circle cx="16" cy="4" r="2.3" />
+              <circle cx="16" cy="16" r="2.3" />
+              <path d="M6.3 10C11 10 9 4 13.7 4M6.3 10C11 10 9 16 13.7 16" />
+            </svg>
+            <div class="hover-actions" @click.stop>
+              <button type="button" title="编辑标题" aria-label="编辑标题" @click="renameMine(p)"
+                ><Icon icon="lucide:pencil" :size="14"
+              /></button>
+              <button
+                type="button"
+                title="复制"
+                aria-label="复制画布"
+                @click="copyMine(p, $event)"
+                ><Icon icon="lucide:copy" :size="14"
+              /></button>
+              <button
+                type="button"
+                title="删除"
+                aria-label="删除画布"
+                @click="deleteMine(p, $event)"
+                ><Icon icon="lucide:trash-2" :size="14"
+              /></button>
             </div>
-          </article>
-        </div>
+          </div>
+          <div class="title" :title="p.title">{{ p.title || '未命名' }}</div>
+          <div class="time">{{ formatProjectDate(p.updatedAt) }}</div>
+        </article>
       </div>
-      <div v-if="projectsLoadingMore" class="load-more-tip">加载中…</div>
-      <div v-else-if="projects.length && !projectsHasMore" class="load-more-tip">没有更多了</div>
+      <div v-if="projectsLoading" class="load-more-tip">加载中…</div>
+      <button v-else-if="failedProjectPage" class="retry-btn" @click="loadProjectPage(failedProjectPage)">
+        重试加载
+      </button>
+      <a-pagination
+        v-if="projectTotal"
+        class="project-pagination"
+        :current="projectPage"
+        :total="projectTotal + 1"
+        :page-size="PROJECT_PAGE_SIZE"
+        :show-size-changer="false"
+        :disabled="projectsLoading"
+        :show-total="() => '共 ' + projectTotal + ' 个画布'"
+        responsive
+        @change="loadProjectPage"
+      />
     </section>
 
     <a-modal v-model:open="showCreateDialog" title="新建画布" width="440px" :footer="null">
@@ -254,7 +264,7 @@ import { useRouter } from 'vue-router'
 import { getAccessToken } from '@/lib/auth/storage'
 import { useAuth } from '@/composables/useAuth'
 import { storeToRefs } from 'pinia'
-import { useProjectStore } from '../stores/projectStore'
+import { PROJECT_PAGE_SIZE, useProjectStore } from '../stores/projectStore'
 import { templateApi } from '../api/templateApi'
 import { ElMessage, ElMessageBox } from '../shims/feedback'
 import GalleryMedia from './GalleryMedia.vue'
@@ -275,8 +285,8 @@ const projectStore = useProjectStore()
 const {
   projects,
   loading: projectsLoading,
-  loadingMore: projectsLoadingMore,
-  hasMore: projectsHasMore
+  currentPage: projectPage,
+  total: projectTotal
 } = storeToRefs(projectStore)
 
 const PAGE_SIZE = 15
@@ -292,7 +302,7 @@ const templates = ref([])
 const templatesLoading = ref(false)
 const templatesLoadingMore = ref(false)
 const templatesError = ref(false)
-const projectsLoadError = ref(false)
+const failedProjectPage = ref(null)
 const templatesHasMore = ref(true)
 const templatesCurrent = ref(1)
 const detail = ref(null)
@@ -317,7 +327,7 @@ function switchTab(tab) {
     loadCategories()
     loadTemplates(true)
   } else {
-    projectStore.fetchProjects(true).catch(() => ElMessage.error('画布列表加载失败'))
+    loadProjectPage()
   }
 }
 
@@ -328,37 +338,17 @@ function parseDate(val) {
   return new Date(s.includes(' ') && !s.includes('T') ? s.replace(' ', 'T') : s)
 }
 
-function groupByDate(list) {
-  const today = new Date()
-  const isSameDay = (a, b) =>
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate()
-  const map = new Map()
-  for (const p of [...list].sort((a, b) => parseDate(b.updatedAt) - parseDate(a.updatedAt))) {
-    const d = parseDate(p.updatedAt || p.updateTime)
-    const key = isSameDay(d, today)
-      ? '今天'
-      : `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`
-    if (!map.has(key)) map.set(key, [])
-    map.get(key).push(p)
-  }
-  return [...map.entries()].map(([key, items]) => ({ key, items }))
+const sortedProjects = computed(() =>
+  [...projects.value].sort((a, b) => parseDate(b.updatedAt) - parseDate(a.updatedAt))
+)
+
+function formatProjectDate(value) {
+  const date = parseDate(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${date.getFullYear()}-${month}-${day}`
 }
-
-const mineGroups = computed(() => groupByDate(projects.value))
-
-const mineGroupsWithCreate = computed(() => {
-  const groups = mineGroups.value
-  const todayIdx = groups.findIndex((g) => g.key === '今天')
-  if (todayIdx >= 0) {
-    return groups.map((g, i) => ({ ...g, showCreate: i === todayIdx }))
-  }
-  return [
-    { key: '今天', items: [], showCreate: true },
-    ...groups.map((g) => ({ ...g, showCreate: false }))
-  ]
-})
 
 function openCreateDialog() {
   if (!getAccessToken()) {
@@ -396,6 +386,7 @@ async function renameMine(p) {
     const name = (value || '').trim()
     if (!name) return
     await projectStore.renameProject(p.id, name)
+    await loadProjectPage(projectPage.value)
   } catch (e) {
     if (e === 'cancel' || e?.action === 'cancel') return
     ElMessage.error(e?.message || '重命名失败')
@@ -406,6 +397,7 @@ async function copyMine(p, e) {
   e?.stopPropagation()
   try {
     await projectStore.copyProject(p.id)
+    await loadProjectPage()
     ElMessage.success('已复制')
   } catch (err) {
     ElMessage.error(err?.message || '复制失败')
@@ -421,6 +413,7 @@ async function deleteMine(p, e) {
       { type: 'warning' }
     )
     await projectStore.deleteProject(p.id)
+    await loadProjectPage(projectPage.value)
   } catch (err) {
     if (err === 'cancel' || err?.action === 'cancel') return
     ElMessage.error(err?.message || '删除失败')
@@ -499,43 +492,22 @@ async function loadTemplates(reset = true) {
   }
 }
 
-const galleryScrollDisabled = computed(() => {
-  if (activeTab.value === 'templates') {
-    return (
-      templatesError.value ||
-      templatesLoading.value ||
-      templatesLoadingMore.value ||
-      !templatesHasMore.value
-    )
+async function loadProjectPage(page = 1) {
+  failedProjectPage.value = null
+  try {
+    await projectStore.fetchProjects(page)
+    if (activeTab.value === 'mine') resetGalleryScroll()
+  } catch {
+    failedProjectPage.value = page
+    ElMessage.error('画布列表加载失败')
   }
-  return (
-    projectsLoading.value ||
-    projectsLoadingMore.value ||
-    !projectsHasMore.value ||
-    projectsLoadError.value
-  )
-})
-
-function onGalleryNativeScroll(event) {
-  const el = event.target
-  if (!el) return
-  const distance = el.scrollHeight - el.scrollTop - el.clientHeight
-  if (distance > 120) {
-    projectsLoadError.value = false
-    return
-  }
-  if (galleryScrollDisabled.value) return
-  onGalleryScrollLoad()
 }
 
-function onGalleryScrollLoad() {
-  if (activeTab.value === 'templates') {
-    loadTemplates(false)
-    return
-  }
-  Promise.resolve(projectStore.loadMoreProjects()).catch(() => {
-    projectsLoadError.value = true
-  })
+function onGalleryNativeScroll(event) {
+  if (activeTab.value !== 'templates' || templatesError.value || templatesLoading.value ||
+      templatesLoadingMore.value || !templatesHasMore.value) return
+  const el = event.target
+  if (el.scrollHeight - el.scrollTop - el.clientHeight <= 120) loadTemplates(false)
 }
 
 let keywordTimer
@@ -556,7 +528,7 @@ watch(isLoggedIn, (loggedIn) => {
     loadTemplates(true)
     return
   }
-  projectStore.fetchProjects(true).catch(() => {})
+  loadProjectPage()
 })
 
 onMounted(() => {
@@ -566,7 +538,7 @@ onMounted(() => {
     loadCategories()
     loadTemplates()
   } else if (getAccessToken())
-    projectStore.fetchProjects(true).catch(() => ElMessage.error('画布列表加载失败'))
+    loadProjectPage()
 })
 
 onActivated(() => {
@@ -575,7 +547,7 @@ onActivated(() => {
   onVisibilityChange()
   if (returning && activeTab.value === 'templates') loadTemplates(true)
   if (returning && activeTab.value === 'mine' && getAccessToken())
-    projectStore.fetchProjects(true).catch(() => {})
+    loadProjectPage(projectPage.value)
 })
 function onVisibilityChange() {
   pageActive.value = galleryActivated && !document.hidden
@@ -902,130 +874,6 @@ html.consumer-theme .gallery .search-wrap .search-input:focus-visible {
 }
 
 /* ── Mine tab ── */
-.mine-section {
-  margin: 64px auto 0;
-}
-
-.mine-count {
-  font-size: 13px;
-  color: $text-dim;
-  margin-bottom: 16px;
-}
-
-.date-group {
-  margin-bottom: 28px;
-
-  h4 {
-    font-size: 13px;
-    font-weight: 600;
-    color: $text-dim;
-    margin: 0 0 12px;
-  }
-
-  .card-grid {
-    margin: 0;
-  }
-}
-
-.mine-card {
-  position: relative;
-  aspect-ratio: 4 / 5;
-  background: $bg-surface;
-  border: 1px solid $border-subtle;
-  border-radius: $radius-lg;
-  overflow: hidden;
-  cursor: pointer;
-  transition: border-color 0.15s, transform 0.15s;
-
-  &:hover {
-    border-color: $accent-primary;
-    transform: translateY(-3px);
-
-    .hover-actions {
-      opacity: 1;
-    }
-  }
-
-  .cover {
-    position: relative;
-    width: 100%;
-    height: 100%;
-    background: #111110;
-    overflow: hidden;
-
-    img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
-  }
-
-  .footer {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    padding: 28px 12px 10px;
-    background: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.72) 100%);
-    pointer-events: none;
-  }
-
-  .title {
-    font-size: 13px;
-    font-weight: 700;
-    color: $text-primary;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    margin-bottom: 4px;
-  }
-
-  .time {
-    font-size: 12px;
-    color: rgba(255, 255, 255, 0.55);
-    margin-bottom: 0;
-  }
-
-  .stats {
-    font-size: 12px;
-    color: $accent-text;
-    opacity: 0.85;
-  }
-
-  &.create {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    border: 1px dashed $border-default;
-    background: none;
-    color: $text-dim;
-    font-size: 13px;
-    font-weight: 600;
-
-    &:hover {
-      border-color: $accent-primary;
-      color: $accent-text;
-      transform: none;
-    }
-
-    .plus-circle {
-      width: 40px;
-      height: 40px;
-      border-radius: 50%;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid $border-default;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 22px;
-      line-height: 1;
-      font-weight: 400;
-    }
-  }
-}
 
 .hover-actions {
   position: absolute;
@@ -1527,9 +1375,7 @@ html.consumer-theme .gallery .search-wrap .search-input:focus-visible {
   gap: 8px;
 }
 .empty-state,
-.load-more-tip,
-.mine-count,
-.date-group h4 {
+.load-more-tip {
   color: var(--color-ink-secondary);
 }
 .category-tag {
@@ -1603,41 +1449,77 @@ html.consumer-theme .gallery .search-wrap .search-input:focus-visible {
 .detail-preview {
   background: var(--color-surface-2);
 }
+.project-pagination {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 32px;
+}
+
+.mine-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 24px 16px;
+  align-items: start;
+  max-width: var(--layout-content-width);
+  margin-inline: auto;
+
+  @media (max-width: 1199px) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  @media (max-width: 959px) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (max-width: 767px) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; }
+}
+
 .mine-card {
-  background: var(--color-surface-0);
-  border: 1px solid var(--color-border-whisper);
-  border-radius: $radius-lg;
+  min-width: 0;
+  cursor: pointer;
+
+  .cover {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 16 / 9;
+    border-radius: 12px;
+    background: var(--color-surface-2);
+    color: var(--color-ink-quaternary);
+    box-sizing: border-box;
+  }
+
+  .title {
+    display: block;
+    margin: 8px 4px 0;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 22px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .time {
+    margin: 4px 4px 0;
+    color: var(--color-ink-secondary);
+    font-size: 12px;
+    line-height: 18px;
+  }
+
+  &.create {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+
+    .cover {
+      background: var(--color-surface-0);
+      border: 1px dashed var(--color-border-whisper);
+      color: var(--color-ink-secondary);
+    }
+  }
+
+  &:hover .cover { outline: 1px solid var(--color-ink-quaternary); }
+  &:hover .hover-actions { opacity: 1; }
 }
-.mine-card.create {
-  color: var(--color-ink-secondary);
-  background: var(--color-surface-0);
-  border: 1px dashed var(--color-border-whisper);
-}
-.mine-card .cover {
-  background: var(--color-surface-2);
-}
-.mine-card .plus-circle {
-  background: var(--color-surface-2);
-  border-color: var(--color-border-whisper);
-  color: var(--color-ink-primary);
-}
-.mine-card:hover {
-  border-color: var(--color-ink-quaternary);
-  transform: none;
-}
-.mine-card .title {
-  color: #fff;
-}
-.mine-card .footer {
-  background: linear-gradient(transparent, rgba(0, 0, 0, 0.72));
-}
-.mine-card .time {
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.78);
-}
-.mine-section {
-  margin-top: 28px;
-}
+
 .hover-actions button {
   display: inline-flex;
   align-items: center;
