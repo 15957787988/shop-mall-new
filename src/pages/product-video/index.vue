@@ -73,6 +73,7 @@
                   productMode ? '上传商品图，JPG / PNG / WebP' : '可选，JPG / PNG / WebP'
                 "
                 @upload-complete="refImages = $event"
+                @uploading-change="imagesUploading = $event"
               />
             </div>
             <div v-if="maxVideos > 0" class="studio__refs">
@@ -88,6 +89,7 @@
                 :before-upload-hook="beforeVideoUpload"
                 :before-library-select="validateLibraryVideos"
                 @update:model-value="refVideos = asUrlList($event)"
+                @uploading-change="videosUploading = $event"
               />
             </div>
             <div v-if="maxAudios > 0" class="studio__refs">
@@ -103,6 +105,7 @@
                 :before-upload-hook="beforeAudioUpload"
                 :before-library-select="validateLibraryAudios"
                 @update:model-value="refAudios = asUrlList($event)"
+                @uploading-change="audiosUploading = $event"
               />
             </div>
           </section>
@@ -386,9 +389,10 @@ const estimatedPoints = computed(() =>
   })
 )
 const pointsText = computed(() => `（${formatModelPoints(estimatedPoints.value)}）`)
+const imagesUploading = ref(false), videosUploading = ref(false), audiosUploading = ref(false)
 const canSubmit = computed(() => {
   if (
-    submitting.value ||
+    submitting.value || imagesUploading.value || videosUploading.value || audiosUploading.value ||
     !modelId.value ||
     currentModel.value?.disabled ||
     estimatedPoints.value == null

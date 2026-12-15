@@ -12,27 +12,40 @@
                 controls
                 preload="metadata"
                 @loadedmetadata="readDuration"
-                @error="mediaError = '视频无法播放，请重新上传'"
+                @error="seconds = 0; mediaError = '视频无法播放，请重新上传或选择其他素材'"
               />
-              <button type="button" @click="clearVideo">更换视频</button>
+              <Button
+                v-if="!submitting && !pending"
+                class="translation__source-remove"
+                type="text"
+                shape="circle"
+                aria-label="删除视频并重新选择"
+                title="删除视频并重新选择"
+                @click="clearVideo"
+              ><CloseOutlined /></Button>
             </div>
-            <label
-              v-else
-              :class="['translation__upload', { dragging }]"
-              @dragover.prevent="dragging = true"
-              @dragleave.prevent="dragging = false"
-              @drop.prevent="drop"
+            <UploadFile
+              v-show="!videoUrl"
+              :model-value="videoUrl"
+              class="translation__upload-control"
+              custom-trigger
+              :is-show-tip="false"
+              drag
+              :limit="1"
+              :file-size="50"
+              :file-type="['mp4']"
+              accept="video/mp4,.mp4"
+              :disabled="uploading || submitting || !!pending"
+              :before-upload-hook="validateSourceFile"
+              @uploading-change="uploading = $event"
+              @update:model-value="selectSource"
             >
-              <input
-                type="file"
-                accept="video/mp4,.mp4"
-                :disabled="uploading"
-                @change="selectFile"
-              />
-              <span class="translation__plus"><PlusOutlined /></span>
-              <strong>{{ uploading ? '正在上传视频…' : '点击上传或拖拽视频' }}</strong>
-              <small>MP4 · 不超过 50MB、10 分钟 · 需有清晰人声</small>
-            </label>
+              <div class="translation__upload">
+                <span class="translation__plus"><PlusOutlined /></span>
+                <strong>{{ uploading ? '正在上传视频…' : '点击上传或拖拽视频' }}</strong>
+                <small>MP4 · 不超过 50MB、10 分钟 · 需有清晰人声</small>
+              </div>
+            </UploadFile>
             <p v-if="mediaError" class="translation__error" role="alert">{{ mediaError }}</p>
           </section>
           <section>
@@ -238,6 +251,7 @@ import {
   DownloadOutlined,
   DeleteOutlined,
   ArrowRightOutlined,
+  CloseOutlined,
   PlusOutlined,
   TranslationOutlined,
   LoadingOutlined,
@@ -247,7 +261,7 @@ import { downloadStudioFile } from '@/service/api/studio'
 import PageContainer from '@/components/ui/PageContainer.vue'
 import { ApiError } from '@/types/api'
 import { useAuth } from '@/composables/useAuth'
-import { uploadFile } from '@/components/UploadFile/api'
+import UploadFile from '@/components/UploadFile/src/UploadFile.vue'
 import {
   deleteTask,
   createTask,
@@ -296,8 +310,7 @@ const videoUrl = ref(''),
   fontSize = ref(30)
 const seconds = ref(0),
   uploading = ref(false),
-  submitting = ref(false),
-  dragging = ref(false)
+  submitting = ref(false)
 const error = ref(''),
   mediaError = ref(''),
   listError = ref(''),
@@ -374,41 +387,21 @@ let disposed = false,
   loading = false,
   timer: ReturnType<typeof setTimeout> | undefined
 const storageKey = () => `video-translation:pending:${userInfo.value?.id}`
-async function upload(file?: File) {
-  if (!file || uploading.value) return
-  if (!isLoggedIn.value) {
-    openLogin()
-    return
-  }
+function validateSourceFile(file: File) {
   if (!/\.mp4$/i.test(file.name) || file.size > 50 * 1024 * 1024 || !file.size) {
     mediaError.value = '请选择50MB以内的MP4视频'
-    return
+    return false
   }
-  uploading.value = true
+  return true
+}
+function selectSource(value: string | string[]) {
+  if (disposed || submitting.value || pending.value) return
+  videoUrl.value = Array.isArray(value) ? value[0] || '' : value
+  seconds.value = 0
   mediaError.value = ''
-  const owner = userInfo.value?.id
-  try {
-    const url = await uploadFile(file, 'video-translation/source', { saveToLibrary: true })
-    if (!disposed && owner === userInfo.value?.id) {
-      videoUrl.value = url
-      seconds.value = 0
-    }
-  } catch (e) {
-    mediaError.value = e instanceof Error ? e.message : '上传失败'
-  } finally {
-    uploading.value = false
-  }
-}
-function selectFile(event: Event) {
-  const input = event.target as HTMLInputElement
-  void upload(input.files?.[0])
-  input.value = ''
-}
-function drop(event: DragEvent) {
-  dragging.value = false
-  if (!pending.value && !submitting.value) void upload(event.dataTransfer?.files[0])
 }
 function clearVideo() {
+  uploading.value = false
   videoUrl.value = ''
   seconds.value = 0
   mediaError.value = ''
@@ -443,7 +436,8 @@ async function tick() {
   if (!disposed) timer = setTimeout(tick, 8000)
 }
 async function submit() {
-  if (submitting.value) return
+  if (submitting.value || uploading.value) return
+  if (!pending.value && (!config.value?.ready || !videoUrl.value || seconds.value <= 0 || seconds.value > 600 || sourceLanguage.value === targetLanguage.value)) return
   if (!isLoggedIn.value) {
     openLogin()
     return
@@ -596,7 +590,35 @@ onUnmounted(() => {
     line-height: 42px !important;
   }
 }
+.translation__upload-control {
+  width: 100%;
+  :deep(.ant-upload-wrapper) {
+    display: block;
+    width: 100%;
+  }
+  :deep(.ant-upload.ant-upload-drag) {
+    width: 100%;
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  :deep(.ant-upload-btn) {
+    width: 100%;
+    height: auto;
+    padding: 0;
+  }
+  :deep(.ant-upload-drag-container) {
+    display: block;
+  }
+  :deep(.ant-upload-drag-hover) .translation__upload {
+    outline: 2px solid var(--color-workbench-blue);
+    background: var(--color-workbench-tint);
+  }
+}
 .translation__upload {
+  box-sizing: border-box;
+  width: 100%;
   position: relative;
   display: flex;
   min-height: 200px;
@@ -641,12 +663,28 @@ onUnmounted(() => {
   border-radius: var(--radius-panel);
   background: var(--color-media-backdrop);
 }
-.translation__source button {
-  min-height: 44px;
-  background: none;
+.translation__source {
+  position: relative;
+}
+.translation__source .translation__source-remove {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0;
   border: 0;
-  color: var(--color-workbench-blue);
-  cursor: pointer;
+  border-radius: 50%;
+  color: var(--color-on-media);
+  background: var(--color-media-backdrop);
+  &:hover,
+  &:focus-visible {
+    color: var(--color-on-media);
+    background: var(--color-media-backdrop);
+  }
 }
 .translation__languages {
   display: grid;

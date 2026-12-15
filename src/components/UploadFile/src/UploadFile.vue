@@ -2,7 +2,7 @@
   <div
     :id="inputId"
     class="upload-file"
-    :class="[$attrs.class, { 'upload-file--media': libraryKinds.length > 0 && drag }]"
+    :class="[$attrs.class, { 'upload-file--media': libraryKinds.length > 0 && drag && !customTrigger }]"
   >
     <MediaSourceDialog
       v-model:open="sourceOpen"
@@ -210,12 +210,14 @@ const props = withDefaults(
 const emit = defineEmits<{
   'update:modelValue': [value: string | string[]]
   change: [file: UploadFile]
+  uploadingChange: [uploading: boolean]
 }>()
 
 const { addToast } = useToast()
 const fileList = ref<UploadFile[]>([])
 const activeUploads = ref(0)
 const uploading = computed(() => activeUploads.value > 0)
+watch(uploading, value => emit('uploadingChange', value))
 const sourceOpen = ref(false)
 const libraryKinds = computed<LibraryAsset['kind'][]>(() => {
   const types = props.fileType.join(',').toLowerCase()

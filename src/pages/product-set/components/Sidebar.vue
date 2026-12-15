@@ -22,6 +22,7 @@
           :file-size="10"
           :existing-urls="form.productImages"
           @upload-complete="form.productImages = $event"
+          @uploading-change="uploading = $event"
         />
       </section>
 
@@ -68,7 +69,7 @@
           <h3 class="saleor-sidebar__section-title">商品卖点 & 要求</h3>
           <AiWriteButton
             :loading="aiWriting"
-            :disabled="form.productImages.length === 0"
+            :disabled="form.productImages.length === 0 || uploading || generating || aiWriting"
             @click="handleAiWrite"
           />
         </div>
@@ -189,6 +190,7 @@ const generating = defineModel<boolean>('generating', { default: false })
 const { isLoggedIn, openLogin } = useAuth()
 const { addToast } = useToast()
 
+const uploading = ref(false)
 const aiWriting = ref(false)
 
 const form = reactive<SaleorFormData>({
@@ -280,6 +282,10 @@ const estimatedPointsText = computed(() =>
 
 const canGenerate = computed(
   () =>
+    !generating.value && !aiWriting.value && !uploading.value && !modelsLoading.value &&
+    estimatedPoints.value != null &&
+    !!getModelById(form.modelId) &&
+    form.productImages.length <= 3 &&
     form.productImages.length > 0 &&
     form.sellingPoints.trim().length > 0 &&
     totalImageCount.value >= MIN_TOTAL_IMAGES &&

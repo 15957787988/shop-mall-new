@@ -11,8 +11,11 @@
             <fieldset :disabled="formLocked" class="replicate__video-section">
               <legend>原视频 <span class="replicate__required">必填</span></legend>
               <UploadFile
-                v-if="!materials.videoUrl"
+                v-show="!materials.videoUrl"
                 :model-value="videos"
+                class="replicate__source-upload"
+                custom-trigger
+                :disabled="formLocked || videoUploading"
                 drag
                 :limit="1"
                 :file-size="50"
@@ -20,9 +23,14 @@
                 accept="video/mp4,video/quicktime,.mp4,.mov"
                 :is-show-tip="false"
                 @update:model-value="updateVideos"
-              />
-              <div v-else class="replicate__video-preview">
-                <ReferenceVideoPreview :src="materials.videoUrl" class="replicate__video-player" />
+                @uploading-change="videoUploading = $event"
+              >
+                <div class="replicate__source-upload-area" aria-label="上传参考视频">
+                  <PlusOutlined aria-hidden="true" />
+                </div>
+              </UploadFile>
+              <div v-if="materials.videoUrl" class="replicate__video-preview">
+                <video :src="materials.videoUrl" class="replicate__video-player" controls playsinline preload="metadata" aria-label="原视频预览" />
                 <button
                   v-if="!formLocked"
                   type="button"
@@ -90,6 +98,7 @@
                 />
                 <ImageUpload
                   :key="item.id"
+                  @uploading-change="replacementUploads[item.id] = $event"
                   require-login
                   preview
                   :max-count="Math.min(maxImages, 30)"
@@ -310,7 +319,6 @@ import type { UploadProps } from 'ant-design-vue'
 import PageContainer from '@/components/ui/PageContainer.vue'
 import UploadFile from '@/components/UploadFile/src/UploadFile.vue'
 import ImageUpload from '@/components/UploadFile/src/ImageUpload.vue'
-import ReferenceVideoPreview from '@/components/studio/ReferenceVideoPreview.vue'
 import { useAuth } from '@/composables/useAuth'
 import {
   createReplicateTask,
@@ -347,6 +355,8 @@ const roles: { kind: ReplacementKind; label: string; description: string }[] = [
   { kind: 'scene', label: '场景', description: '例如：前3秒的电梯厅，保留后半段客厅' },
 ]
 const counters = { character: 0, product: 0, scene: 0 }
+const videoUploading = ref(false)
+const replacementUploads = reactive<Record<string, boolean>>({})
 const submitting = ref(false)
 const formLocked = computed(() => submitting.value)
 function addReplacement(kind: ReplacementKind) {
@@ -436,7 +446,8 @@ const materialsError = computed(() => {
 })
 const canAnalyze = computed(
   () =>
-    !formLocked.value &&
+    !formLocked.value && !videoUploading.value &&
+    !materials.replacements.some(item => replacementUploads[item.id]) &&
     Boolean(materials.videoUrl) &&
     Boolean(currentModel.value) &&
     !currentModel.value?.disabled &&

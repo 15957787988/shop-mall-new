@@ -3,10 +3,9 @@
     <div class="film-layout creation-workbench">
       <form class="film-editor creation-form" aria-label="商品视频生成" @submit.prevent="submit">
         <div class="film-editor-scroll creation-form__body scroll-area">
-          <Alert v-if="error" type="error" show-icon :message="error" class="film-notice" />
           <section class="film-section creation-section">
             <h2>
-              上传商品图
+              <span>上传商品图<span class="film-required">（必填）</span></span>
               <span class="film-muted">支持 1-3 张图片，建议上传多张不同角度的白底图</span>
             </h2>
             <ImageUpload
@@ -18,8 +17,9 @@
               :existing-urls="images"
               empty-desc="同一商品，JPG / PNG / WebP，单张不超过10MB"
               @upload-complete="images = $event"
+              @uploading-change="uploading = $event"
             />
-            <p v-if="images.length > 1" class="film-muted">最多上传 1 张商品图，请移除多余图片。</p>
+            <p v-if="referenceError" class="film-muted" role="alert">{{ referenceError }}</p>
           </section>
           <section class="film-section creation-section">
             <div class="film-settings">
@@ -84,10 +84,10 @@
           </section>
           <section class="film-section creation-section">
             <header class="film-section-heading">
-              <h2><label for="film-facts">商品卖点 &amp; 要求</label></h2>
+              <h2><label for="film-facts">商品卖点 &amp; 要求<span class="film-required">（必填）</span></label></h2>
               <AiWriteButton
                 :loading="analyzing"
-                :disabled="!images.length || busy"
+                :disabled="!images.length || busy || uploading"
                 @click="analyze"
               />
             </header>
@@ -96,13 +96,15 @@
               v-model:value="facts"
               :rows="4"
               :maxlength="1500"
-              placeholder="如商品名称、核心卖点、适用人群、使用场景等信息"
+              placeholder="请填写商品名称及有依据的卖点或要求，也可上传后使用 AI 帮写"
+              aria-required="true"
+              show-count
               :disabled="busy"
             />
-            <p class="film-muted">只提炼有依据的特点。请核对AI识别结果后再生成脚本。</p>
+            <p class="film-muted">请填写商品名称及有依据的卖点或要求，核对 AI 帮写结果后再生成视频。</p>
           </section>
           <section class="film-section creation-section">
-            <h2>视频类型 <span class="film-muted">单选，生成1条视频</span></h2>
+            <h2><span>视频类型<span class="film-required">（必填）</span></span> <span class="film-muted">单选，生成1条视频</span></h2>
             <Radio.Group
               v-model:value="selectedType"
               class="film-types"
@@ -123,7 +125,7 @@
               v-model:urls="modelImages"
               :models="imageModels"
               :models-loading="imageModelsLoading"
-              :disabled="analyzing || submitting"
+              :disabled="analyzing || submitting || uploading"
               @busy="modelBusy = $event"
               @description="modelDescription = $event"
             />
@@ -148,11 +150,11 @@
             size="large"
             block
             :loading="submitting"
-            :disabled="loading || busy"
-            >生成视频（共 {{ selectedTypes.length }} 条 · {{ pointsText }}）</Button
+            :disabled="loading || busy || uploading || !!validationError"
+            >生成视频（1条 · {{ pointsText }}）</Button
           >
           <span role="status">{{
-            submitting ? submitProgress : '后台自动规划脚本并生成视频，按模型实际返回结算'
+            submitting ? submitProgress : uploading ? '商品图正在上传，请稍候' : validationError || error || '后台自动规划脚本并生成视频，按模型实际返回结算'
           }}</span>
         </footer>
       </form>
@@ -290,7 +292,6 @@ import '@/pages/product-video/video.scss'
 import { computed, onBeforeMount, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue'
 import { suppressMediaReferrer } from '@/lib/media-referrer'
 import {
-  Alert,
   Button,
   Input,
   Slider,
@@ -366,6 +367,7 @@ const market = ref('china'),
   language = ref('zh'),
   selectedType = ref(''),
   selectedTypes = computed(() => (selectedType.value ? [selectedType.value] : []))
+const uploading = ref(false)
 const analyzing = ref(false),
   submitting = ref(false),
   loading = ref(true),
@@ -457,13 +459,34 @@ const points = computed(() =>
     generateAudio: true,
   })
 )
-const pointsText = computed(() =>
-  formatModelPoints(
-    points.value == null
-      ? null
-      : Math.round(points.value * selectedTypes.value.length * 1000) / 1000
-  )
-)
+const pointsText = computed(() => {
+  if (loading.value) return '正在加载'
+  if (!selectedType.value) return '请选择视频类型'
+  return formatModelPoints(points.value)
+})
+const referenceError = computed(() => {
+  const limit = Number(currentModel.value?.mediaLimits?.platformMaxImages ?? currentModel.value?.mediaLimits?.maxImages ?? 0)
+  if (images.value.length > 3) return '商品图最多上传3张'
+  if (currentModel.value && images.value.length + modelImages.value.length > limit)
+    return `当前模型最多支持${limit}张参考图（含模特），请减少图片或更换模型`
+  return ''
+})
+const validationError = computed(() => {
+  if (loading.value) return '正在加载模型配置'
+  if (!config.value?.aiReady) return '脚本规划服务暂不可用'
+  if (!images.value.length) return '请上传至少1张商品图'
+  if (referenceError.value) return referenceError.value
+  if (!facts.value.trim()) return '请填写商品卖点与要求，或使用 AI 帮写'
+  if (facts.value.length > 1500) return '商品卖点与要求不超过1500字'
+  if (!selectedType.value || !typeOptions.value.some(item => item.value === selectedType.value)) return '请选择视频类型'
+  if (!currentModel.value || currentModel.value.disabled || points.value == null) return '请选择已配置价格的可用视频模型'
+  if (!marketOptions.some(item => item.value === market.value) || !languageOptions.some(item => item.value === language.value)) return '请选择市场地区和语言'
+  if (!ratioOptions.value.some(item => item.value === ratio.value)) return '请选择当前模型支持的视频比例'
+  if (!resolutionOptions.value.some(item => item.value === resolution.value)) return '请选择当前模型支持的分辨率'
+  if (!Number.isInteger(duration.value) || duration.value < minDuration.value || duration.value > maxDuration.value) return '请选择当前模型支持的时长'
+  if (modelDescription.value.length > 500) return '模特形象描述不超过500字'
+  return ''
+})
 function taskProgress(_task: FilmTask) {
   return '进行中'
 }
@@ -477,14 +500,15 @@ watch(modelId, () => {
   duration.value = Math.max(minDuration.value, Math.min(maxDuration.value, duration.value))
 })
 async function analyze() {
-  if (busy.value || !images.value.length) return
+  if (busy.value || uploading.value || !images.value.length) return
   analyzing.value = true
   error.value = ''
   const snapshot = JSON.stringify([images.value, facts.value])
   try {
     const text = await aiWriteSellingPoints([...images.value], 'product-film')
     if (!disposed && snapshot === JSON.stringify([images.value, facts.value])) {
-      facts.value = text
+      facts.value = text.slice(0, 1500)
+      if (text.length > 1500) message.warning('AI 内容超过1500字，已截取，请核对后提交')
       addToast('AI 帮写完成', 'success')
     }
   } catch (e: unknown) {
@@ -517,27 +541,9 @@ function changePage(value: number) {
   void refresh()
 }
 async function submit() {
-  if (busy.value) return
-  if (!config.value?.aiReady) {
-    error.value = '脚本规划服务暂不可用'
-    return
-  }
-  if (!modelId.value || currentModel.value?.disabled || points.value == null) {
-    error.value = '请选择已配置价格的可用视频模型'
-    return
-  }
-  if (!images.value.length || !selectedType.value || !facts.value.trim()) {
-    error.value = '请上传商品图，并选择视频类型'
-    return
-  }
-  const totalReferences = images.value.length + modelImages.value.length
-  const limit = Number(
-    currentModel.value?.mediaLimits?.platformMaxImages ??
-      currentModel.value?.mediaLimits?.maxImages ??
-      1
-  )
-  if (totalReferences > limit) {
-    error.value = `当前模型最多支持${limit}张参考图（含模特），请减少商品图或更换模型`
+  if (busy.value || uploading.value) return
+  if (validationError.value) {
+    error.value = ''
     return
   }
   const body = requestFor()
@@ -780,8 +786,9 @@ onBeforeUnmount(() => {
     color: var(--color-ink-secondary);
   }
 }
-.film-notice {
-  margin-bottom: 18px;
+.film-required {
+  color: var(--color-danger);
+  white-space: nowrap;
 }
 .film-layout {
   display: grid;

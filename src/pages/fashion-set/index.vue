@@ -123,7 +123,7 @@
           size="large"
           block
           :loading="submitting || planning"
-          :disabled="planning || (!pendingItems && !canSubmit)"
+          :disabled="submitting || planning || (!pendingItems && !canSubmit)"
           @click="generate"
           ><ThunderboltOutlined />{{
             planning
