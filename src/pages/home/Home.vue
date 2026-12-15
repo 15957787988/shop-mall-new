@@ -167,12 +167,14 @@
   </div>
 </template>
 <script setup lang="ts">
+import { promptPath } from '@/lib/sitePages'
 import { imageAssetUrl } from '@/lib/image-assets'
 import { computed, defineComponent, h, onMounted, ref, watch } from 'vue'
 import { Popover } from 'ant-design-vue'
 import HomeShowcases from './HomeShowcases.vue'
 import { useRouter } from 'vue-router'
 import {
+  FormOutlined,
   CheckOutlined,
   DownOutlined,
   PlusOutlined,
@@ -343,7 +345,8 @@ const modes = [
   { label: '视频创作', path: '/product-video', icon: VideoCameraOutlined },
 ]
 const shortcuts = [
-  { label: '视频翻译', path: '/video-translation', icon: VideoCameraOutlined },
+  { label: '商品图提示词', path: promptPath, icon: FormOutlined },
+  // { label: '视频翻译', path: '/video-translation', icon: VideoCameraOutlined },
   { label: '链接解析', path: '/media-parser', icon: LinkOutlined },
   { label: '音频创作', path: '/audio', icon: AudioOutlined },
   { label: '资产库', path: '/agent-lib', icon: FolderOpenOutlined },
@@ -426,6 +429,13 @@ function startCreation() {
     font-size: 15px;
     line-height: 1.8;
     color: var(--color-ink-secondary);
+    a {
+      display: inline-block;
+      color: var(--color-workbench-blue);
+      &:hover {
+        text-decoration: underline;
+      }
+    }
   }
 }
 .home-composer-shell {
@@ -433,6 +443,7 @@ function startCreation() {
 }
 .home-shortcuts {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: clamp(28px, 6vw, 80px);
   margin-block-start: 32px;

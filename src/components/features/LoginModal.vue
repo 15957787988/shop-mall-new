@@ -188,7 +188,7 @@
             v-model:value="registerUsername"
             size="large"
             maxlength="30"
-            placeholder="4-30 位账号"
+            placeholder="4-30 位英文字母或数字"
             :disabled="loading"
             autofocus
           />
@@ -198,8 +198,8 @@
             id="register-password"
             v-model:value="registerPassword"
             size="large"
-            maxlength="20"
-            placeholder="5-20 位密码"
+            autocomplete="new-password"
+            placeholder="5-16 位密码"
             :disabled="loading"
           />
 
@@ -208,7 +208,7 @@
             id="register-password-confirm"
             v-model:value="registerPasswordConfirm"
             size="large"
-            maxlength="20"
+            autocomplete="new-password"
             placeholder="再次输入密码"
             :disabled="loading"
           />
@@ -604,12 +604,12 @@ async function handlePasswordSubmit() {
 async function handleRegisterSubmit() {
   error.value = null
   const username = registerUsername.value.trim()
-  if (username.length < 4 || username.length > 30) {
-    error.value = '账号长度为 4-30 位'
+  if (!/^[a-zA-Z0-9]{4,30}$/.test(username)) {
+    error.value = '账号需为 4-30 位英文字母或数字'
     return
   }
-  if (registerPassword.value.length < 5 || registerPassword.value.length > 20) {
-    error.value = '密码长度为 5-20 位'
+  if (registerPassword.value.length < 5 || registerPassword.value.length > 16) {
+    error.value = '密码长度为 5-16 位'
     return
   }
   if (registerPassword.value !== registerPasswordConfirm.value) {

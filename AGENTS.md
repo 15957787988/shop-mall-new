@@ -64,25 +64,3 @@ npm run prettier     # prettier --write .
 ```
 
 改 `vite.config.ts` 的 css 配置后需重启 `npm run dev`。
-
-## Sass 与 Vite 2
-
-终端里的两类弃用：
-
-| 警告 | 原因 | 处理 |
-|---|---|---|
-| `Deprecation Warning [import]` | `additionalData` 或 scss 里使用 `@import` | 变量用 `@use ... as *`；CSS 只在 `global.scss` `@use` 一次 |
-| `Deprecation Warning [legacy-js-api]` | Vite 2 固定调用 `sass.render` | `silenceDeprecations: ['legacy-js-api']`。升级 Vite 5+ 后改为 `api: 'modern-compiler'` 并删除该静默项 |
-
-## Never 规则
-
-- Never 修改框架自动生成的目录
-- Never 修改 dist/ 构建产物
-- Never 在组件内使用 any 类型
-- Never 使用内联样式
-- Never 在渲染路径中执行耗时操作
-- Never 在列表渲染中省略 key
-- Never 硬编码敏感信息
-- Never 修改 lock 文件
-- Never 在 scss 中使用 `@import`
-- Never 把 `tokens.scss` / `global.scss` 写入 `additionalData`

@@ -76,3 +76,13 @@ button:focus-visible, a:focus-visible, summary:focus-visible {
     scroll-behavior: auto !important;
   }
 }
+
+.site-intro {
+  max-width: var(--layout-content-width);
+  height: 100%;
+  overflow: auto;
+  margin: auto;
+  padding: clamp(20px, 5vw, 72px);
+  line-height: 1.85;
+  nav a { display: inline-block; color: var(--color-workbench-blue); }
+}

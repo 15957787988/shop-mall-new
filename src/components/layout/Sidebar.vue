@@ -4,7 +4,7 @@
   <aside :class="['sidebar', { 'sidebar--open': open, 'sidebar--collapsed': collapsed }]">
     <div class="sidebar__brand">
       <router-link to="/" class="sidebar__brand-link" :title="BRAND_NAME" @click="onClose">
-        <span class="sidebar__logo"><PartitionOutlined /></span>
+        <img class="sidebar__logo" src="/studio-logo.png" alt="" />
         <span class="sidebar__brand-name">{{ BRAND_NAME }}</span>
       </router-link>
       <button
@@ -51,7 +51,6 @@ import { useRoute } from 'vue-router'
 import type { Component } from 'vue'
 import {
   HomeOutlined,
-  ToolOutlined,
   AppstoreOutlined,
   ContainerOutlined,
   PartitionOutlined,
@@ -84,7 +83,7 @@ interface NavItem {
 }
 
 const NAV_GROUPS: NavItem[][] = [
-  [{ href: '/', label: '创作工作台', icon: HomeOutlined }, { href: '/tools', label: '全部工具', icon: ToolOutlined }],
+  [{ href: '/', label: '创作工作台', icon: HomeOutlined }],
   [
     { href: '/canvas/index', label: '无限画布', icon: PartitionOutlined },
     { href: '/image', label: '图片创作', icon: PictureOutlined },
@@ -166,17 +165,9 @@ function isNavActive(pathname: string, href: string) {
   }
 
   &__logo {
-    display: flex;
     width: 36px;
     height: 36px;
     flex-shrink: 0;
-    align-items: center;
-    justify-content: center;
-    border-radius: 10px;
-    background: var(--color-creative-violet);
-    font-size: 20px;
-    font-weight: 700;
-    color: var(--color-on-media);
   }
 
   &__collapse {

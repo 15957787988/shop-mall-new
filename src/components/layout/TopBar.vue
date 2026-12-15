@@ -1,7 +1,7 @@
 <template>
   <header :class="['top-bar', { 'top-bar--floating': floating }]">
-    <router-link to="/" class="top-bar__brand" aria-label="返回创作工作台">
-      <span class="top-bar__brand-icon"><PartitionOutlined /></span>{{ BRAND_NAME }}
+    <router-link to="/" class="top-bar__brand" :aria-label="BRAND_NAME + '，返回创作工作台'">
+      <img class="top-bar__brand-icon" src="/studio-logo.png" alt="" />{{ BRAND_NAME }}
     </router-link>
     <nav class="top-bar__nav" aria-label="主导航">
       <router-link
@@ -41,7 +41,9 @@
         </button>
       </div>
 
+      <Button v-if="!isLoggedIn" type="primary" @click="onLoginClick">登录 / 注册</Button>
       <UserMenu
+        v-else
         :is-logged-in="isLoggedIn"
         :user-name="displayUserName"
         :user-uid="userInfo?.uid"
@@ -57,7 +59,8 @@
 <script setup lang="ts">
 import { computed, ref, defineAsyncComponent } from 'vue'
 import { useRoute } from 'vue-router'
-import { PartitionOutlined, StarOutlined } from '@ant-design/icons-vue'
+import { Button } from 'ant-design-vue'
+import { StarOutlined } from '@ant-design/icons-vue'
 import UserMenu from '@/components/features/UserMenu.vue'
 const CreditDetailModal = defineAsyncComponent(() => import('@/components/features/CreditDetailModal.vue'))
 import { BRAND_NAME } from '@/lib/brand'
@@ -78,15 +81,10 @@ const props = defineProps<Props>()
 const route = useRoute()
 const navigation = [
   { label: '工作台', path: '/' },
-  { label: '全部工具', path: '/tools' },
   { label: '无限画布', path: '/canvas/index' },
 ]
 function isActive(path: string) {
-  return path === '/'
-    ? route.path === '/'
-    : path === '/tools'
-    ? (route.path !== '/audio' && !!route.meta.creationWorkspace) || route.path === '/tools'
-    : route.path === path
+  return route.path === path
 }
 const chargeOpen = ref(false)
 const displayPoint = computed(() => props.userInfo?.point ?? 0)
@@ -122,14 +120,9 @@ const displayUserAvatar = computed(() => props.userInfo?.avatar)
     text-decoration: none;
   }
   &__brand-icon {
-    display: grid;
-    place-items: center;
     width: 34px;
     height: 34px;
-    border-radius: 10px;
-    background: var(--color-creative-violet);
-    color: var(--color-on-media);
-    font-size: 19px;
+    flex-shrink: 0;
   }
   &__nav {
     display: flex;

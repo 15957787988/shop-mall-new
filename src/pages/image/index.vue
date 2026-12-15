@@ -3,7 +3,7 @@
     <div class="studio studio--gallery">
       <aside class="studio__form">
         <div class="studio__form-scroll scroll-area">
-          <section class="studio__section">
+          <section v-if="isLoggedIn" class="studio__section">
             <h3 class="studio__label">模型</h3>
             <Select
               v-model:value="modelId"
@@ -21,7 +21,7 @@
             <ReferencePrompt ref="promptEditor" v-model="prompt" :images="refImages" :rows="6" :maxlength="2000" />
           </section>
 
-          <section class="studio__section">
+          <section v-if="isLoggedIn" class="studio__section">
             <h3 class="studio__label">参数</h3>
             <div class="studio__grid">
               <label
@@ -79,17 +79,17 @@
         </div>
 
         <div class="studio__footer">
-          <Button block @click="historyOpen = true">查看历史</Button>
+          <Button v-if="isLoggedIn" block @click="historyOpen = true">查看历史</Button>
           <Button
             type="primary"
             block
             size="large"
-            :disabled="!canSubmit"
+            :disabled="isLoggedIn && !canSubmit"
             :title="currentModel?.pricing?.note"
             :loading="submitting"
             @click="handleGenerate"
           >
-            生成{{ pointsText }}
+            {{ isLoggedIn ? '生成' + pointsText : '登录 / 注册后选择模型' }}
           </Button>
         </div>
       </aside>
@@ -228,7 +228,10 @@ async function useExamplePrompt(text: string) {
   promptEditor.value?.focus()
   addToast('已填入提示词，可修改后生成', 'success')
 }
-const prompt = ref(typeof route.query.prompt === 'string' ? route.query.prompt.slice(0, 2000) : '')
+// 从提示词工具带入的草稿仅用于编辑，独立于已有的自动生成入口。
+const initialPrompt =
+  route.query.prompt ?? (route.query.autoGenerate ? '' : window.history.state?.productPrompt)
+const prompt = ref(typeof initialPrompt === 'string' ? initialPrompt.slice(0, 2000) : '')
 watch(
   () => route.query.prompt,
   (value) => {
@@ -489,6 +492,10 @@ async function handleGenerate() {
 
 watch(isLoggedIn, (loggedIn) => {
   if (!loggedIn) {
+    pageSeq++
+    window.clearInterval(pollTimer)
+    listLoading.value = false
+    historyOpen.value = false
     works.value = []
     total.value = 0
     return
@@ -498,6 +505,16 @@ watch(isLoggedIn, (loggedIn) => {
 })
 
 onMounted(() => {
+  if (!isLoggedIn.value) {
+    // 游客确认登录后仍须先查看计费，再主动提交。
+    if (route.query.autoGenerate === '1') {
+      const nextQuery = { ...route.query }
+      delete nextQuery.autoGenerate
+      void router.replace({ query: nextQuery })
+      openLogin()
+    }
+    return
+  }
   void loadModels()
   void fetchPage(true)
 })

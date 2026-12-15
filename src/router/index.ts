@@ -1,7 +1,10 @@
 import { createRouter, createWebHistory, RouteRecordRaw } from 'vue-router'
+import { updatePageHead } from '@/lib/pageHead'
+import { promptPath } from '@/lib/sitePages'
 import { Modal } from 'ant-design-vue'
 
 const routes: RouteRecordRaw[] = [
+  { path: promptPath, name: 'ProductPrompts', component: () => import('@/pages/product-prompts/index.vue') },
   { path: '/video-translation', name: 'VideoTranslation', component: () => import('@/pages/video-translation/index.vue'), meta: { creationWorkspace: true } },
   { path: '/product-film', name: 'ProductFilm', component: () => import('@/pages/product-film/index.vue'), meta: { creationWorkspace: true } },
   { path: '/media-parser', name: 'MediaParser', component: () => import('@/pages/media-parser/index.vue') },
@@ -149,6 +152,10 @@ const routes: RouteRecordRaw[] = [
 const router = createRouter({
   history: createWebHistory(),
   routes,
+})
+
+router.afterEach((to, _from, failure) => {
+  if (!failure) updatePageHead(to.path)
 })
 
 router.onError((error, to) => {
