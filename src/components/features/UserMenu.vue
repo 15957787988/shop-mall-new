@@ -29,17 +29,25 @@
           <p v-if="userUid" class="user-menu__id"><span>ID</span>{{ userUid }}</p>
         </div>
       </div>
+      <PointBalance :key="userUid" :recharge="handleRecharge" />
+      <button type="button" class="user-menu__history" @click="open = false; historyOpen = true">
+        <HistoryOutlined /> 充值记录
+        <RightOutlined style="margin-left: auto; font-size: 11px" />
+      </button>
       <button type="button" class="user-menu__logout" @click="handleLogout">
         <LogoutOutlined class="user-menu__logout-icon" />
         退出登录
       </button>
     </div>
+    <RechargeHistory v-if="historyOpen && isLoggedIn" @close="historyOpen = false" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, watch, onUnmounted } from 'vue'
-import { LogoutOutlined } from '@ant-design/icons-vue'
+import PointBalance from './PointBalance.vue'
+import RechargeHistory from './RechargeHistory.vue'
+import { LogoutOutlined, HistoryOutlined, RightOutlined } from '@ant-design/icons-vue'
 
 const props = defineProps<{
   isLoggedIn: boolean
@@ -51,8 +59,11 @@ const props = defineProps<{
 const emit = defineEmits<{
   login: []
   logout: []
+  recharge: []
 }>()
 
+const historyOpen = ref(false)
+watch(() => [props.isLoggedIn, props.userUid], () => { historyOpen.value = false })
 const open = ref(false)
 const rootRef = ref<HTMLElement | null>(null)
 
@@ -80,6 +91,11 @@ function handleAvatarClick() {
     return
   }
   open.value = !open.value
+}
+
+function handleRecharge() {
+  open.value = false
+  emit('recharge')
 }
 
 function handleLogout() {
@@ -134,7 +150,7 @@ function handleLogout() {
     right: 0;
     top: calc(100% + 8px);
     z-index: var(--z-dropdown);
-    width: 208px;
+    width: min(286px, calc(100vw - 32px));
     overflow: hidden;
     border-radius: 14px;
     border: 1px solid var(--color-border-whisper);
@@ -197,6 +213,7 @@ function handleLogout() {
     }
   }
 
+  &__history,
   &__logout {
     display: flex;
     width: 100%;
@@ -222,6 +239,8 @@ function handleLogout() {
       outline-offset: 1px;
     }
   }
+
+  &__history:hover { color: var(--color-workbench-blue); }
 
   &__logout-icon {
     font-size: 14px;

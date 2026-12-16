@@ -78,9 +78,9 @@
     </section>
 
     <section class="pricing-recharge">
-      <h3 class="pricing-recharge__title">算力充值</h3>
+      <h3 class="pricing-recharge__title">积分充值</h3>
       <p class="pricing-recharge__desc">
-        算力是平台虚拟货币，用于消耗 AI 工具。1 元 = 10 算力，充值越多优惠越大。
+        1 元 = 1 积分。套餐赠送的免费积分以支付前明细为准，自定义充值不赠送。
       </p>
       <button type="button" class="pricing-recharge__btn" @click="rechargeOpen = true">
         <StarOutlined />
@@ -88,13 +88,7 @@
       </button>
     </section>
 
-    <Overlay
-      :open="rechargeOpen"
-      :on-close="closeRecharge"
-      title="算力充值"
-    >
-      <RechargePanel :beans="0" @recharge-complete="handleRechargeComplete" />
-    </Overlay>
+    <PointsPurchaseModal :open="rechargeOpen" :points="0" @close="closeRecharge" @paid="handleRechargeComplete" />
   </PageContainer>
 </template>
 
@@ -102,8 +96,7 @@
 import { ref } from 'vue'
 import { CheckOutlined, StarOutlined } from '@ant-design/icons-vue'
 import PageContainer from '@/components/ui/PageContainer.vue'
-import Overlay from '@/components/ui/Overlay.vue'
-import RechargePanel from '@/components/features/RechargePanel.vue'
+import PointsPurchaseModal from '@/components/features/PointsPurchaseModal.vue'
 import { useToast } from '@/composables/useToast'
 
 interface PricingPlan {

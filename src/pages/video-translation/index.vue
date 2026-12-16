@@ -267,6 +267,8 @@ import {
   createTask,
   getConfig,
   getTasks,
+  getTranslationBalance,
+  type TranslationBalance,
   type TranslationRequest,
   type TranslationTask,
   type TranslationConfig,
@@ -372,13 +374,15 @@ function pauseOtherExamples(event: Event) {
       if (video !== current) video.pause()
     })
 }
+const balance = ref<TranslationBalance>()
 const estimate = computed(() => {
   if (!config.value?.ready) return '服务启用后显示预估积分'
-  const per = Number(config.value.pointsPerMinute[mode.value === 'subtitle' ? 'subtitle' : 'dub'])
-  const perSecond = per / 60
-  return seconds.value > 0
-    ? `预计消耗 ${Number((perSecond * seconds.value).toFixed(3))} 积分，以实际输出时长结算`
-    : `${Number(perSecond.toFixed(6))} 积分/秒`
+  const perSecond = Number(config.value.pointsPerSecond)
+  const price = perSecond + ' ' + config.value.priceUnit
+  const cost = seconds.value > 0 ? ' · 预计冻结 ' + Math.ceil(perSecond * seconds.value * 1000 - 1e-9) / 1000 + ' 积分' : ''
+  const label = balance.value?.policyVersion === 2 ? '可用本金' : '可用积分'
+  const available = balance.value ? ' · ' + label + ' ' + balance.value.translationAvailablePoints : ''
+  return price + cost + available + ' · 按实际输出时长结算'
 })
 watch(sourceLanguage, (value) => {
   if (targetLanguage.value === value) targetLanguage.value = value === 'en' ? 'zh' : 'en'
@@ -416,8 +420,9 @@ async function refresh() {
   loading = true
   const owner = userInfo.value?.id
   try {
-    const result = await getTasks()
+    const [result, currentBalance] = await Promise.all([getTasks(), getTranslationBalance().catch(() => undefined)])
     if (!disposed && owner === userInfo.value?.id) {
+      balance.value = currentBalance
       tasks.value = result
       listError.value = ''
       if (pending.value && result.some((t) => t.settings.submitKey === pending.value?.submitKey)) {
@@ -487,6 +492,7 @@ function stateName(state: string) {
         READY: '准备翻译',
         SUBMITTING: '提交翻译',
         PROCESSING: '正在翻译',
+        PAYMENT_PENDING: '待补足本金',
         SUCCESS: '翻译完成',
         FAILED: '翻译失败',
         REVIEW: '等待核对',
@@ -499,6 +505,7 @@ watch(
   () => {
     selected.value = undefined
     page.value = 1
+    balance.value = undefined
     tasks.value = []
     pending.value = undefined
     videoUrl.value = ''

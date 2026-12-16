@@ -43,8 +43,8 @@
         </div>
       </template>
 
-      <div class="image-card__label">原图</div>
     </div>
+    <div class="image-card__caption">原图</div>
   </div>
 
   <div
@@ -72,34 +72,23 @@
         <span>结果暂不可用</span>
       </div>
 
-      <div v-if="showActions" class="image-card__actions media-actions">
-        <button
-          type="button"
-          class="image-card__action media-action media-action--danger"
-          title="删除"
-          aria-label="删除图片"
-          :disabled="deleting"
-          @click.stop="emit('remove', image)"
-        >
-          <DeleteOutlined />
-        </button>
-        <button aria-label="下载"
-          v-if="image.picUrl"
-          type="button"
-          class="image-card__action media-action"
-          title="下载"
-          @click.stop="emit('download', image)"
-        >
-          <DownloadOutlined />
-        </button>
+    </div>
+    <div class="image-card__caption">
+      <span class="image-card__label" :title="image.label">{{ image.label }}</span>
+      <div v-if="showActions" class="image-card__tools">
+        <Button v-if="image.picUrl" type="text" title="下载" aria-label="下载" @click="emit('download', image)">
+          <template #icon><DownloadOutlined /></template>
+        </Button>
+        <Button type="text" danger title="删除" aria-label="删除图片" :disabled="deleting" @click="emit('remove', image)">
+          <template #icon><DeleteOutlined /></template>
+        </Button>
       </div>
-
-      <div class="image-card__label">{{ image.label }}</div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { Button } from 'ant-design-vue'
 import { computed } from 'vue'
 import GenerationLoading from '@/components/ui/GenerationLoading.vue'
 import { DownloadOutlined, DeleteOutlined } from '@ant-design/icons-vue'
@@ -147,14 +136,14 @@ const showActions = computed(() => !isGenerating.value)
   min-width: 0;
   &__wrap {
     position: relative;
-    aspect-ratio: 1;
+    aspect-ratio: var(--product-set-ratio, 1 / 1);
     overflow: hidden;
     border-radius: 10px;
     background: var(--color-surface-2);
 
     &--original {
       display: flex;
-      background: #f5f5f5;
+      background: var(--color-surface-0);
       cursor: pointer;
     }
 
@@ -162,7 +151,7 @@ const showActions = computed(() => !isGenerating.value)
       .image-card__original-img {
         width: 100%;
         height: 100%;
-        object-fit: cover;
+        object-fit: contain;
       }
     }
 
@@ -170,7 +159,7 @@ const showActions = computed(() => !isGenerating.value)
       .image-card__original-img {
         width: 50%;
         height: 100%;
-        object-fit: cover;
+        object-fit: contain;
       }
     }
 
@@ -184,7 +173,7 @@ const showActions = computed(() => !isGenerating.value)
         .image-card__original-img {
           width: 100%;
           height: 100%;
-          object-fit: cover;
+          object-fit: contain;
         }
       }
 
@@ -200,21 +189,21 @@ const showActions = computed(() => !isGenerating.value)
         width: 100%;
         flex: 1;
         min-height: 0;
-        object-fit: cover;
+        object-fit: contain;
       }
     }
   }
 
   &__original-img {
     display: block;
-    object-fit: cover;
+    object-fit: contain;
   }
 
   &__img {
     display: block;
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
     cursor: pointer;
   }
 
@@ -234,41 +223,26 @@ const showActions = computed(() => !isGenerating.value)
     }
   }
 
-  &__actions {
-    position: absolute;
-    top: 8px;
-    right: 8px;
+  &__caption {
     display: flex;
+    align-items: center;
+    justify-content: space-between;
     gap: 6px;
+    margin-top: 6px;
+    min-height: 32px;
+    font-size: 13px;
+    color: var(--color-ink-secondary);
   }
 
-  &__action {
+  &__tools {
     display: flex;
-    width: 32px;
-    height: 32px;
-    align-items: center;
-    justify-content: center;
-    border: none;
-    border-radius: 8px;
-    background: rgba(0, 0, 0, 0.55);
-    color: #fff;
-    cursor: pointer;
-
-    &:disabled {
-      cursor: not-allowed;
-      opacity: 0.7;
-    }
+    flex-shrink: 0;
   }
 
   &__label {
-    position: absolute;
-    left: 8px;
-    bottom: 8px;
-    border-radius: 6px;
-    background: rgba(0, 0, 0, 0.55);
-    padding: 2px 8px;
-    font-size: 11px;
-    color: #fff;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 }
 </style>

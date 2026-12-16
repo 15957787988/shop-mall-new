@@ -1,5 +1,6 @@
 // Canvas AI — 通用模型列表 + 图片/视频生成
 import request from './request'
+import { generationRequestId, submitGeneration } from '@/service/generationSubmission'
 import { submittedVideoReferences } from '../utils/videoReferencePreflight'
 import { AiImageStatusEnum } from '../shims/status'
 import { resolveMediaLimits } from '../utils/refInputConstraints'
@@ -142,7 +143,7 @@ export async function submitImageTask({
   refImages = [],
 }) {
   const data = {
-    idempotencyKey: idempotencyKey || canvasRequestId || crypto.randomUUID(),
+    idempotencyKey: idempotencyKey || canvasRequestId || (canvasProjectId ? undefined : generationRequestId()),
     ...(canvasProjectId ? { canvasProjectId, canvasNodeId, canvasRequestId } : {}),
     modelId,
     prompt,
@@ -155,11 +156,7 @@ export async function submitImageTask({
   const refs = (refImages || []).filter(Boolean)
   if (refs.length) data.image = refs
 
-  const imageId = await request.post({
-    url: '/ai/image/common/generations',
-    data,
-    retry: false,
-  })
+  const imageId = await submitGeneration('/admin-api/ai/image/common/generations', data)
   if (!imageId) throw new Error('图片任务提交失败')
   return imageId
 }
@@ -353,14 +350,10 @@ export async function submitVideoTask({
     throw new Error('请至少添加一张参考图、一个参考视频、一段参考音频，或输入提示词')
   }
 
-  const videoId = await request.post({
-    url: '/ai/video/common/generate',
-    data: {
-      ...data,
-      idempotencyKey: idempotencyKey || canvasRequestId || crypto.randomUUID(),
-      ...(canvasProjectId ? { canvasProjectId, canvasNodeId, canvasRequestId } : {}),
-    },
-    retry: false,
+  const videoId = await submitGeneration('/admin-api/ai/video/common/generate', {
+    ...data,
+    idempotencyKey: idempotencyKey || canvasRequestId || (canvasProjectId ? undefined : generationRequestId()),
+    ...(canvasProjectId ? { canvasProjectId, canvasNodeId, canvasRequestId } : {}),
   })
   const id = pickVideoId(videoId)
   if (!id) throw new Error('视频任务提交失败')

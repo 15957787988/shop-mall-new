@@ -1,3 +1,4 @@
+import { submitGeneration } from '@/service/generationSubmission'
 import http from '@/service/http'
 import type { PageResult } from '@/types/api'
 
@@ -55,10 +56,10 @@ export interface ShopImageGenerateReq {
 /** 提交套图生成，返回 groupId */
 export async function generateShopImageGroup(req: ShopImageGenerateReq): Promise<number> {
   const { resolution, output_format, ...body } = req
-  return http.post<number>(`${PREFIX}/generate`, {
+  return submitGeneration<number>(`${PREFIX}/generate`, {
     ...body,
     ...((resolution || output_format) ? { params: { ...(resolution ? { resolution } : {}), ...(output_format ? { output_format } : {}) } } : {}),
-  })
+  }, true)
 }
 
 /** 套图历史分页 */
@@ -82,7 +83,7 @@ export interface ShopImageRegenerateReq {
 
 /** 重新生成套图，复用库内 prompt，返回 groupId */
 export async function regenerateShopImageGroup(req: ShopImageRegenerateReq): Promise<number> {
-  return http.post<number>(`${PREFIX}/regenerate`, req)
+  return submitGeneration<number>(`${PREFIX}/regenerate`, req, true)
 }
 
 /** 下载套图 ZIP */

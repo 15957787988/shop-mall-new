@@ -1,3 +1,4 @@
+import { submitGeneration } from '@/service/generationSubmission'
 import http from '@/service/http'
 import type { PageResult } from '@/types/api'
 import { CommonModelType, fetchCommonAiModels, type CommonAiModelItem } from '@/service/api/ai-model'
@@ -178,9 +179,8 @@ export function submitStudioVideo(body: {
   model?: string
   params: Record<string, unknown>
 }) {
-  return http.post<number>('/admin-api/ai/video/common/generate', {
+  return submitGeneration<number>('/admin-api/ai/video/common/generate', {
     ...body,
     creationTool: body.creationTool || 'video',
-    idempotencyKey: body.idempotencyKey || crypto.randomUUID(),
   })
 }

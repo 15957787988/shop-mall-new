@@ -130,7 +130,8 @@ import {
   planProductRetouch,
   submitCollection,
 } from '@/pages/product-retouch/api'
-import { estimateModelPoints, formatModelPoints } from '@/lib/modelPricing'
+import { formatModelPoints } from '@/lib/modelPricing'
+import { modelQuote, useModelPoints } from '@/composables/useModelPoints'
 import { useAuth } from '@/composables/useAuth'
 import { useToast } from '@/composables/useToast'
 import { ApiError } from '@/types/api'
@@ -199,9 +200,9 @@ const referenceError = computed(() => {
     ? `当前模型最多支持 ${limit} 张参考图，请减少商品图或更换模型。`
     : ''
 })
-const points = computed(() =>
+const points = useModelPoints(() =>
   model.value
-    ? estimateModelPoints(model.value, {
+    ? modelQuote(model.value, {
         resolution: resolution.value,
     outputFormat: isGptImageFlare.value ? outputFormat.value : undefined,
         ratio: aspect.value,

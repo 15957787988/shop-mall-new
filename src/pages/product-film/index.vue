@@ -314,7 +314,8 @@ import AiWriteButton from '@/components/AiWriteButton.vue'
 import { useToast } from '@/composables/useToast'
 import { downloadStudioFile, loadStudioModels, type CommonAiModelItem } from '@/service/api/studio'
 import ModelImagePanel from '@/components/creation/ModelImagePanel.vue'
-import { estimateModelPoints, formatModelPoints } from '@/lib/modelPricing'
+import { formatModelPoints } from '@/lib/modelPricing'
+import { modelQuote, useModelPoints } from '@/composables/useModelPoints'
 import { createFilm, deleteFilm, getConfig, listFilms, taskKey } from './api'
 import { aiWriteSellingPoints } from '@/service/api/shop-image-group'
 import type { FilmConfig, FilmTask, FilmRequest } from './api'
@@ -449,13 +450,13 @@ const resolutionOptions = computed(() =>
 )
 const minDuration = computed(() => Math.max(4, currentModel.value?.pricing?.minDuration || 4))
 const maxDuration = computed(() => Math.min(30, currentModel.value?.pricing?.maxDuration || 15))
-const points = computed(() =>
-  estimateModelPoints(currentModel.value, {
+const points = useModelPoints(() =>
+  modelQuote(currentModel.value, {
     videoTool: 'product-film',
     resolution: resolution.value,
     ratio: ratio.value,
     duration: duration.value,
-    imageCount: images.value.length,
+    imageCount: images.value.length + modelImages.value.length,
     generateAudio: true,
   })
 )

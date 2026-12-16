@@ -50,7 +50,7 @@ export function defaultStructureConfig() {
     {
       key: "detail",
       label: "其他",
-      desc: "功能信息、尺寸规格、细节材质等，AI 按商品资料智能匹配",
+      desc: "首张展示商品结构，后续按品类匹配细节、规格等",
       count: 2,
       min: 0,
     },

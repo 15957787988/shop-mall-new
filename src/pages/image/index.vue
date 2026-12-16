@@ -198,7 +198,8 @@ import PageContainer from '@/components/ui/PageContainer.vue'
 import ImageUpload from '@/components/UploadFile/src/ImageUpload.vue'
 import HistoryModal from './components/HistoryModal.vue'
 import { useAuth } from '@/composables/useAuth'
-import { estimateModelPoints, formatModelPoints } from '@/lib/modelPricing'
+import { formatModelPoints } from '@/lib/modelPricing'
+import { modelQuote, useModelPoints } from '@/composables/useModelPoints'
 import { useToast } from '@/composables/useToast'
 import type { CommonAiModelItem } from '@/service/api/ai-model'
 import {
@@ -284,8 +285,8 @@ const maxRefs = computed(() => {
   const n = Number(raw)
   return Number.isFinite(n) && n >= 0 ? n : 9
 })
-const estimatedPoints = computed(() =>
-  estimateModelPoints(currentModel.value, {
+const estimatedPoints = useModelPoints(() =>
+  modelQuote(currentModel.value, {
     resolution: resolution.value,
     outputFormat: currentModel.value?.model === 'gpt-image-2.6-flare' ? outputFormat.value : undefined,
     ratio: aspect.value,

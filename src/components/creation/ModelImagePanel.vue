@@ -41,7 +41,8 @@ import { Button, Input, Select } from 'ant-design-vue'
 import { ThunderboltOutlined, UploadOutlined } from '@ant-design/icons-vue'
 import ImageUpload from '@/components/UploadFile/src/ImageUpload.vue'
 import { getStudioWork, submitStudioImage, type CommonAiModelItem } from '@/service/api/studio'
-import { estimateModelPoints, formatModelPoints } from '@/lib/modelPricing'
+import { formatModelPoints } from '@/lib/modelPricing'
+import { modelQuote, useModelPoints } from '@/composables/useModelPoints'
 import { useAuth } from '@/composables/useAuth'
 const props = defineProps<{ urls: string[]; models?: CommonAiModelItem[]; modelsLoading?: boolean; disabled?: boolean; batch?: boolean }>()
 const emit = defineEmits<{ 'update:urls': [urls: string[]]; busy: [busy: boolean]; description: [description: string] }>()
@@ -73,7 +74,7 @@ const taskId = ref<number>()
 const request = ref<Parameters<typeof submitStudioImage>[0]>()
 const requestPoints = ref<number | null>(null)
 const ratio = computed(() => model.value?.ratio?.includes('3:4') ? '3:4' : model.value?.ratio?.[0] || '1:1')
-const points = computed(() => estimateModelPoints(model.value, { resolution: resolution.value, ratio: ratio.value }))
+const points = useModelPoints(() => modelQuote(model.value, { resolution: resolution.value, ratio: ratio.value }))
 let version = 0
 let timer: ReturnType<typeof setTimeout> | undefined
 function finish() { busy.value = false; emit('busy', false) }

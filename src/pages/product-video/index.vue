@@ -266,7 +266,8 @@ import { readReferenceVideoMetadata } from '@/pages/canvas/utils/videoReferenceP
 import UploadFile from '@/components/UploadFile/src/UploadFile.vue'
 import HistoryModal from './components/HistoryModal.vue'
 import { useAuth } from '@/composables/useAuth'
-import { estimateModelPoints, formatModelPoints } from '@/lib/modelPricing'
+import { formatModelPoints } from '@/lib/modelPricing'
+import { modelQuote, useModelPoints } from '@/composables/useModelPoints'
 import { useToast } from '@/composables/useToast'
 import type { CommonAiModelItem } from '@/service/api/ai-model'
 import {
@@ -378,8 +379,8 @@ const maxAudios = computed(() => {
 const maxVideoDuration = computed(() => bound(currentModel.value, 'maxTotalVideoDuration', 15))
 const maxAudioDuration = computed(() => bound(currentModel.value, 'maxTotalAudioDuration', 15))
 const showRefs = computed(() => maxRefs.value > 0 || maxVideos.value > 0 || maxAudios.value > 0)
-const estimatedPoints = computed(() =>
-  estimateModelPoints(currentModel.value, {
+const estimatedPoints = useModelPoints(() =>
+  modelQuote(currentModel.value, {
     resolution: resolution.value,
     ratio: aspect.value,
     duration: duration.value,

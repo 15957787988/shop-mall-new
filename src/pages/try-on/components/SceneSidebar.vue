@@ -46,7 +46,8 @@
 import { computed, onMounted, ref } from 'vue'
 import { Button, Checkbox } from 'ant-design-vue'
 import { useProductImageModels } from '../../../composables/useProductImageModels'
-import { estimateModelPoints, formatModelPoints } from '@/lib/modelPricing'
+import { formatModelPoints } from '@/lib/modelPricing'
+import { modelQuote, useModelPoints } from '@/composables/useModelPoints'
 import { MODEL_ID_WEAR } from '@/constants/ai-model'
 import type { ScenePromptGroup } from '../utils/types'
 
@@ -65,11 +66,12 @@ const emit = defineEmits<{
 const selectedPoseIds = ref<string[]>([])
 const { loadProductImageModels, getModelById } = useProductImageModels()
 onMounted(() => { void loadProductImageModels() })
-const pointsText = computed(() => formatModelPoints(estimateModelPoints(getModelById(MODEL_ID_WEAR), {
+const pointsTextValue = useModelPoints(() => modelQuote(getModelById(MODEL_ID_WEAR), {
   ratio: props.aspectRatio,
   imageCount: props.referenceCount,
   count: selectedPoseIds.value.length,
-})))
+}))
+const pointsText = computed(() => formatModelPoints(pointsTextValue.value))
 
 function isGroupAllSelected(group: ScenePromptGroup): boolean {
   return (

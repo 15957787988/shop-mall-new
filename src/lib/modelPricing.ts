@@ -1,4 +1,4 @@
-/** 单价由后端返回，已经包含1.1倍率，前端只计算规格和数量。 */
+/** 未登录时以已含倍率的展示单价预估。登录后以服务端的用户报价为准。 */
 export interface ModelPricing {
   billingSource?: string
   freeImages?: number
@@ -20,7 +20,7 @@ export interface ModelPricing {
   note?: string
 }
 
-interface EstimateOptions {
+export interface EstimateOptions {
   outputFormat?: string
   resolution?: string
   ratio?: string

@@ -1,8 +1,10 @@
 <template>
+  <ConfigProvider :theme="purchaseTheme">
   <Modal
     :open="open"
     :footer="null"
-    :width="820"
+    :width="780"
+    centered
     wrap-class-name="points-purchase-wrap"
     destroy-on-close
     @cancel="handleClose"
@@ -10,9 +12,7 @@
     <template #title>
       <div class="points-purchase__title-bar">
         <span>购买积分</span>
-        <span class="points-purchase__balance">
-          当前可用积分 <strong>{{ formatPoints(points) }}</strong>
-        </span>
+        <PointBalance v-if="open" @policy="setPolicy" compact class="points-purchase__balance" />
       </div>
     </template>
 
@@ -21,19 +21,20 @@
         <Spin />
       </div>
 
+      <div v-else-if="!packages.length && !allowCustom" class="points-purchase__loading">暂无可购买套餐，请稍后重试</div>
       <template v-else>
-        <!-- 图1 三档暗黑鎏金积分包卡片 -->
-        <div class="points-purchase__cards">
+        <div v-if="packages.length" class="points-purchase__cards">
           <button
             v-for="pkg in packages"
             :key="pkg.id"
             type="button"
             class="points-purchase__card"
             :class="{ 'points-purchase__card--active': pkg.id === selectedId }"
+            :aria-pressed="pkg.id === selectedId"
             @click="selectPackage(pkg.id)"
           >
             <div class="points-purchase__card-header">
-              <div class="points-purchase__card-name">{{ pkg.name }}</div>
+              <div class="points-purchase__card-name">{{ formatPoints(pkg.points) }} 积分</div>
               <span v-if="hasDiscount(pkg)" class="points-purchase__card-discount">
                 {{ formatDiscount(pkg) }}
               </span>
@@ -45,17 +46,31 @@
                 ¥{{ formatPrice(pkg.originalPriceYuan ?? 0) }}
               </span>
             </div>
-            <div class="points-purchase__card-points">{{ formatPoints(pkg.points) }} 积分</div>
-            <div class="points-purchase__card-divider" />
+            <div v-if="pkg.bonusPoints" class="points-purchase__card-points">含赠送 {{ formatPoints(pkg.bonusPoints) }} 免费积分</div>
+            <small v-if="pkg.policyVersion === 2 && Number(pkg.apimartQuotaPoints) > pkg.points">APIMart 可抵 {{ formatPoints(pkg.apimartQuotaPoints) }} 积分</small>
           </button>
         </div>
 
+        <div v-if="allowCustom" class="custom-recharge">
+          <label for="custom-payment">自定义充值</label>
+          <div class="custom-recharge__field">
+            <span>¥</span>
+            <input id="custom-payment" v-model="customAmount" inputmode="decimal" placeholder="0.00"
+              aria-label="自定义充值金额（元）" @focus="selectZeroAmount" @input="selectCustom"
+              @blur="formatCustomAmount" />
+          </div>
+          <div class="custom-recharge__preview">
+            预计到账 <strong>{{ formatPrice(customFen / 100) }}</strong> 通用积分
+          </div>
+          <p v-if="customAmount && !validAmount" class="points-purchase__error">请输入不超过 100,000 元的金额，最多两位小数</p>
+          <p v-else class="custom-recharge__hint">1 元 = 1 通用积分，自定义充值不赠送免费积分</p>
+        </div>
         <!-- 支付宝扫码支付区 -->
         <div v-if="selectedPackage" class="points-purchase__checkout">
           <div class="points-purchase__summary">
             <div class="points-purchase__summary-row">
-              <span class="points-purchase__summary-label">已选套餐</span>
-              <span class="points-purchase__summary-val">{{ selectedPackage.name }}</span>
+              <span class="points-purchase__summary-label">{{ rechargeMode === 'custom' ? '充值方式' : '已选套餐' }}</span>
+              <span class="points-purchase__summary-val">{{ rechargeMode === 'custom' ? '自定义充值' : formatPoints(selectedPackage.points) + ' 积分包' }}</span>
             </div>
             <div class="points-purchase__summary-row">
               <span class="points-purchase__summary-label">到账积分</span>
@@ -63,6 +78,14 @@
                 +{{ formatPoints(selectedPackage.points) }} 积分
               </span>
             </div>
+            <div v-if="selectedPackage.policyVersion === 2" class="points-purchase__breakdown">
+              <div><span>通用积分</span><span>{{ formatPoints(selectedPackage.points - (selectedPackage.bonusPoints ?? 0)) }}</span></div>
+              <div><span>免费积分</span><span>{{ formatPoints(selectedPackage.bonusPoints ?? 0) }}</span></div>
+            </div>
+            <p v-if="selectedPackage.bonusPoints">免费积分仅限指定 AI 生成，视频翻译只扣通用积分。</p>
+            <p v-if="selectedPackage.policyVersion === 2 && Number(selectedPackage.apimartQuotaPoints) > selectedPackage.points">
+              全部用于 APIMart 生成时可抵原价 {{ formatPoints(selectedPackage.apimartQuotaPoints) }} 积分。视频翻译按本金原价扣费。
+            </p>
             <div class="points-purchase__summary-row">
               <span class="points-purchase__summary-label">支付方式</span>
               <span class="points-purchase__channel-badge">支付宝扫码</span>
@@ -98,7 +121,7 @@
               block
               class="points-purchase__pay-btn"
               :loading="creatingOrder"
-              :disabled="!agreed || !selectedPackage"
+              :disabled="!agreed || selectedPackage.priceFen < 1"
               @click="handleStartAlipay"
             >
               {{ payUrl ? '刷新支付宝二维码' : '立即支付宝支付' }}
@@ -140,32 +163,30 @@
                 <p v-if="orderNo" class="points-purchase__order-no">订单号：{{ orderNo }}</p>
               </template>
               <div v-else class="points-purchase__qr-placeholder">
-                <p>选择上方积分包后</p>
+                <p>确认充值金额后</p>
                 <p>点击左侧按钮生成支付宝二维码</p>
               </div>
             </div>
           </div>
         </div>
+
       </template>
     </div>
   </Modal>
+
+  </ConfigProvider>
 </template>
 
 <script setup lang="ts">
+import PointBalance from './PointBalance.vue'
 import { ref, computed, watch, onUnmounted } from 'vue'
-import { Modal, Spin, Button, Checkbox, message } from 'ant-design-vue'
+import { ConfigProvider, theme, Modal, Spin, Button, Checkbox, message } from 'ant-design-vue'
 import {
   getPointPackages,
   createPointRechargeOrder,
   getPointRechargeOrder,
   type PointRechargePackage,
 } from '@/pages/pricing/api/pointRecharge'
-
-const FALLBACK_PACKAGES: PointRechargePackage[] = [
-  { id: 1, code: 'points_200', name: '200积分包', priceFen: 2000, priceYuan: 20, points: 200 },
-  { id: 2, code: 'points_8400', name: '8400积分包', priceFen: 59800, priceYuan: 598, points: 8400 },
-  { id: 3, code: 'points_28100', name: '28100积分包', priceFen: 199900, priceYuan: 1999, points: 28100 },
-]
 
 const props = defineProps<{
   open: boolean
@@ -177,6 +198,8 @@ const emit = defineEmits<{
   paid: []
 }>()
 
+const purchaseTheme = { algorithm: theme.darkAlgorithm }
+const rechargeMode = ref<'package' | 'custom'>('package')
 const loadingPackages = ref(false)
 const packages = ref<PointRechargePackage[]>([])
 const selectedId = ref<number>(0)
@@ -187,18 +210,51 @@ const orderNo = ref('')
 const orderExpired = ref(false)
 const errorMsg = ref('')
 
+let orderVersion = 0
 let pollTimer: ReturnType<typeof setTimeout> | null = null
 
-const selectedPackage = computed(
-  () => packages.value.find((item) => item.id === selectedId.value) ?? null,
-)
+const allowCustom = ref(false)
+
+const customAmount = ref('0.00')
+const validAmount = computed(() => /^\d+(\.\d{0,2})?$/.test(customAmount.value) && Number(customAmount.value) <= 100000)
+const customFen = computed(() => validAmount.value ? Math.round(Number(customAmount.value) * 100) : 0)
+
+function setPolicy(version: number) {
+  allowCustom.value = version === 2
+  if (!allowCustom.value) {
+    rechargeMode.value = 'package'
+    selectedId.value = packages.value[0]?.id ?? 0
+  }
+}
+
+function selectZeroAmount(event: FocusEvent) {
+  if (Number(customAmount.value) === 0 && event.target instanceof HTMLInputElement) event.target.select()
+}
+
+function formatCustomAmount() {
+  if (!customAmount.value || validAmount.value) customAmount.value = formatPrice(customFen.value / 100)
+}
+
+function selectCustom() {
+  rechargeMode.value = 'custom'
+  selectedId.value = 0
+  resetOrderState()
+}
+
+const selectedPackage = computed<PointRechargePackage | null>(() => {
+  if (rechargeMode.value === 'package') return packages.value.find(item => item.id === selectedId.value) ?? null
+  const priceFen = customFen.value
+  if (!allowCustom.value || !Number.isSafeInteger(priceFen) || priceFen < 0 || priceFen > 10000000) return null
+  return { id: 0, code: 'custom', name: '自定义充值', priceFen, priceYuan: priceFen / 100,
+    points: priceFen / 100, apimartQuotaPoints: priceFen / 100, policyVersion: 2, bonusPoints: 0 }
+})
 
 function formatPrice(yuan: number): string {
   return Number(yuan || 0).toFixed(2)
 }
 
 function formatPoints(val: number): string {
-  return Math.round(Number(val || 0)).toLocaleString('en-US')
+  return Number(val || 0).toLocaleString('en-US', { maximumFractionDigits: 4 })
 }
 
 function hasDiscount(pkg: PointRechargePackage | null | undefined): boolean {
@@ -234,6 +290,8 @@ function stopPolling() {
 }
 
 function resetOrderState() {
+  orderVersion++
+  creatingOrder.value = false
   stopPolling()
   payUrl.value = ''
   orderNo.value = ''
@@ -245,17 +303,19 @@ async function fetchPackages() {
   loadingPackages.value = true
   try {
     const list = await getPointPackages()
-    packages.value = list?.length ? list : FALLBACK_PACKAGES
+    packages.value = list ?? []
   } catch {
-    packages.value = FALLBACK_PACKAGES
+    packages.value = []
   } finally {
-    selectedId.value = packages.value[0]?.id ?? 0
+    selectedId.value = rechargeMode.value === 'custom' ? 0 : packages.value[0]?.id ?? 0
     loadingPackages.value = false
   }
 }
 
 function selectPackage(id: number) {
   if (selectedId.value === id) return
+  rechargeMode.value = 'package'
+  customAmount.value = '0.00'
   selectedId.value = id
   resetOrderState()
 }
@@ -267,7 +327,7 @@ async function pollOrderStatus(targetOrderNo: string) {
     if (orderNo.value !== targetOrderNo) return
     if (order.status === 'PAID') {
       stopPolling()
-      message.success(`支付成功，已到账 ${formatPoints(order.points)} 积分`)
+      message.success({ class: 'points-purchase-notice', content: `支付成功，已到账 ${formatPoints(order.points)} 积分` })
       resetOrderState()
       emit('paid')
       emit('close')
@@ -285,11 +345,22 @@ async function pollOrderStatus(targetOrderNo: string) {
 }
 
 async function handleStartAlipay() {
-  if (!selectedPackage.value || !agreed.value || creatingOrder.value) return
+  if (!selectedPackage.value || selectedPackage.value.priceFen < 1 || !agreed.value || creatingOrder.value) return
   resetOrderState()
   creatingOrder.value = true
+  const current = orderVersion
+  const requested = selectedPackage.value
   try {
-    const order = await createPointRechargeOrder(selectedPackage.value.id, 'alipay_qr')
+    const order = await createPointRechargeOrder(requested.id, 'alipay_qr', requested.id === 0 ? requested.priceFen : undefined)
+    if (current !== orderVersion) return
+    const pkg = selectedPackage.value
+    if (!props.open || !pkg || order.packageId !== pkg.id) return
+    if ((order.bonusPoints ?? 0) !== (pkg.bonusPoints ?? 0) || order.amountFen !== pkg.priceFen || order.points !== pkg.points ||
+        order.policyVersion !== pkg.policyVersion || order.apimartQuotaPoints !== pkg.apimartQuotaPoints) {
+      await fetchPackages()
+      message.warning({ class: 'points-purchase-notice', content: '套餐已经更新，请重新确认后支付' })
+      return
+    }
     orderNo.value = order.orderNo
     payUrl.value = order.payUrl || ''
     if (!payUrl.value) {
@@ -298,9 +369,9 @@ async function handleStartAlipay() {
     }
     pollTimer = setTimeout(() => void pollOrderStatus(order.orderNo), 3000)
   } catch (err: unknown) {
-    errorMsg.value = err instanceof Error ? err.message : '发起支付宝支付失败，请稍后重试'
+    if (current === orderVersion) errorMsg.value = err instanceof Error ? err.message : '发起支付宝支付失败，请稍后重试'
   } finally {
-    creatingOrder.value = false
+    if (current === orderVersion) creatingOrder.value = false
   }
 }
 
@@ -313,9 +384,13 @@ watch(
   () => props.open,
   (open) => {
     if (open) {
+      rechargeMode.value = 'custom'
+      customAmount.value = '0.00'
       resetOrderState()
       void fetchPackages()
     } else {
+      customAmount.value = '0.00'
+      allowCustom.value = false
       stopPolling()
     }
   },
@@ -326,16 +401,82 @@ onUnmounted(stopPolling)
 </script>
 
 <style scoped lang="scss">
+:global(.points-purchase-notice .ant-message-notice-content) {
+  background: var(--color-purchase-input);
+}
+:global(.points-purchase-notice .ant-message-custom-content > span:not(.anticon)) {
+  color: var(--color-on-media);
+  font-weight: 500;
+}
+
+.custom-recharge {
+  display: grid;
+  grid-template-columns: auto minmax(140px, 1fr) auto;
+  align-items: center;
+  gap: 6px 16px;
+  margin-top: 14px;
+  color: var(--color-purchase-text);
+  &__field {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 12px;
+    background: var(--color-purchase-input);
+    border: 1px solid var(--color-purchase-border);
+    border-radius: 10px;
+    &:focus-within { border-color: var(--color-purchase-gold); }
+    input {
+      width: 100%;
+      min-width: 0;
+      height: 40px;
+      border: 0;
+      outline: none;
+      background: transparent;
+      color: var(--color-on-media);
+      -webkit-text-fill-color: currentColor;
+      font-size: 20px;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+  p { grid-column: 2 / -1; margin: 0; font-size: 12px; }
+  &__hint, &__preview { color: var(--color-purchase-muted); }
+  strong { margin: 0 4px; font-size: 18px; color: var(--color-purchase-gold); }
+  @media (max-width: 640px) {
+    grid-template-columns: 1fr;
+    p { grid-column: 1; }
+  }
+}
+.points-purchase__card small { display: block; margin-top: 8px; color: var(--color-purchase-muted); line-height: 1.6; }
+.points-purchase__summary > p { margin: 0; color: var(--color-purchase-muted); font-size: 12px; line-height: 1.6; }
+.points-purchase__breakdown {
+  display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--color-purchase-border);
+  color: var(--color-purchase-muted); font-size: 13px;
+  > div { display: flex; justify-content: space-between; }
+}
+:global(.points-purchase-wrap .ant-modal) {
+  max-width: calc(100vw - 32px);
+  padding-bottom: 0;
+}
 :global(.points-purchase-wrap .ant-modal-content) {
+  display: flex;
+  flex-direction: column;
+  max-height: min(760px, calc(100dvh - 48px));
+  overflow: hidden;
   background: #141414;
   border: 1px solid #2b2b2b;
   border-radius: 14px;
   padding: 20px 24px 24px;
 }
 
+:global(.points-purchase-wrap .ant-modal-body) {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 :global(.points-purchase-wrap .ant-modal-header) {
+  flex-shrink: 0;
   background: transparent;
-  margin-bottom: 18px;
+  margin-bottom: 12px;
 }
 
 :global(.points-purchase-wrap .ant-modal-title) {
@@ -356,6 +497,8 @@ onUnmounted(stopPolling)
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
     padding-right: 28px;
     font-size: 16px;
     font-weight: 600;
@@ -395,7 +538,7 @@ onUnmounted(stopPolling)
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    padding: 22px 20px 18px;
+    padding: 14px 16px;
     border-radius: 12px;
     border: 1px solid #2c2c2c;
     background: linear-gradient(180deg, #1f1f1f 0%, #191919 100%);
@@ -447,7 +590,7 @@ onUnmounted(stopPolling)
     flex-wrap: wrap;
     align-items: baseline;
     gap: 4px;
-    margin-top: 14px;
+    margin-top: 10px;
     color: #f5f5f5;
     font-variant-numeric: tabular-nums;
   }
@@ -459,7 +602,7 @@ onUnmounted(stopPolling)
   }
 
   &__card-amount {
-    font-size: 32px;
+    font-size: 22px;
     font-weight: 700;
     line-height: 1.1;
     letter-spacing: -0.02em;
@@ -474,25 +617,18 @@ onUnmounted(stopPolling)
   }
 
   &__card-points {
-    margin-top: 12px;
-    font-size: 14px;
+    margin-top: 6px;
+    font-size: 12px;
     font-weight: 500;
     color: #c8ad7f;
   }
 
-  &__card-divider {
-    width: 100%;
-    height: 1px;
-    margin-top: 18px;
-    background: rgba(255, 255, 255, 0.08);
-  }
-
   &__checkout {
     display: grid;
-    grid-template-columns: 1fr 240px;
+    grid-template-columns: minmax(0, 1fr) 200px;
     gap: 20px;
-    margin-top: 20px;
-    padding: 18px 20px;
+    margin-top: 14px;
+    padding: 14px 16px;
     border-radius: 12px;
     border: 1px solid #262626;
     background: #1a1a1a;
@@ -505,7 +641,7 @@ onUnmounted(stopPolling)
   &__summary {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
   }
 
   &__summary-row {
@@ -591,7 +727,7 @@ onUnmounted(stopPolling)
 
   &__pay-btn {
     margin-top: 4px;
-    height: 42px !important;
+    height: 38px !important;
     border-radius: 8px !important;
     background: linear-gradient(90deg, #c8ad7f 0%, #b3925e 100%) !important;
     border: none !important;
@@ -625,7 +761,7 @@ onUnmounted(stopPolling)
   &__qr-stage {
     display: flex;
     width: 100%;
-    min-height: 220px;
+    min-height: 180px;
     flex-direction: column;
     align-items: center;
     justify-content: center;

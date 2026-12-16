@@ -338,7 +338,8 @@ import {
 import '@/pages/product-video/video.scss'
 import { useToast } from '@/composables/useToast'
 import type { CommonAiModelItem } from '@/service/api/ai-model'
-import { estimateModelPoints, formatModelPoints } from '@/lib/modelPricing'
+import { formatModelPoints } from '@/lib/modelPricing'
+import { modelQuote, useModelPoints } from '@/composables/useModelPoints'
 import {
   validateAiImageConstraints,
   formatAiImageValidationError,
@@ -405,8 +406,8 @@ const durationMin = computed(() => currentModel.value?.pricing?.minDuration ?? 4
 const durationMax = computed(() =>
   Math.max(durationMin.value, currentModel.value?.pricing?.maxDuration ?? 15)
 )
-const estimatedPoints = computed(() =>
-  estimateModelPoints(currentModel.value, {
+const estimatedPoints = useModelPoints(() =>
+  modelQuote(currentModel.value, {
     videoTool: 'video-remix',
     resolution: resolution.value,
     ratio: aspect.value,

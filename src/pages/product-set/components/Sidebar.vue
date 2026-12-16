@@ -159,7 +159,7 @@ import {
   MIN_TOTAL_IMAGES,
   MAX_TOTAL_IMAGES,
 } from '../utils/constants'
-import { estimateModelPoints } from '@/lib/modelPricing'
+import { modelQuote, useModelPoints } from '@/composables/useModelPoints'
 import { useProductImageModels } from '../../../composables/useProductImageModels'
 import type { SaleorFormData } from '../utils/types'
 
@@ -267,8 +267,8 @@ const totalImageCount = computed(() =>
   form.structureConfig.reduce((sum, item) => sum + item.count, 0)
 )
 
-const estimatedPoints = computed(() =>
-  estimateModelPoints(getModelById(form.modelId), {
+const estimatedPoints = useModelPoints(() =>
+  modelQuote(getModelById(form.modelId), {
     resolution: form.resolution,
     outputFormat: form.outputFormat,
     ratio: form.aspectRatio,

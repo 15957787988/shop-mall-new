@@ -38,7 +38,8 @@ import type {
   TabKey,
 } from '@/pages/viral-videos/utils/types'
 import { CommonModelType, fetchCommonAiModels, type CommonAiModelItem } from '@/service/api/ai-model'
-import { estimateModelPoints, formatModelPoints } from '@/lib/modelPricing'
+import { formatModelPoints } from '@/lib/modelPricing'
+import { modelQuote, useModelPoints } from '@/composables/useModelPoints'
 import { MODEL_ID_SHOP_VIDEO } from '@/constants/ai-model'
 
 export function useShopVideo() {
@@ -205,7 +206,7 @@ export function useShopVideo() {
     const failed = records.filter((r) => r.videoStatus === SHOP_VIDEO_STATUS.FAIL)
     const success = records.filter((r) => r.videoStatus === SHOP_VIDEO_STATUS.SUCCESS)
     if (failed.length === records.length) {
-      addToast('视频生成失败', 'error')
+      addToast(failed[0]?.errorMessage || '视频生成失败', 'error')
     } else if (failed.length > 0) {
       addToast(`部分完成：${success.length} 成功，${failed.length} 失败`, 'success')
     } else {
@@ -312,17 +313,19 @@ export function useShopVideo() {
   )
 
   const pricingModel = ref<CommonAiModelItem | null>(null)
-  const estimateHint = computed(() => formatModelPoints(estimateModelPoints(pricingModel.value, {
+  const estimateHintValue = useModelPoints(() => modelQuote(pricingModel.value, {
     duration: 10,
     ratio: ratioValue.value,
     imageCount: currentForm.value.uploadedUrls.slice(0, activeTab.value === 'generate' ? 3 : 5).length,
     referenceVideo: activeTab.value === 'replicate' && !!currentForm.value.referenceVideoUrl,
     count: activeTab.value === 'generate' ? totalVideoCount.value : 1,
-  })))
-  const retryPointsText = computed(() => formatModelPoints(estimateModelPoints(pricingModel.value, {
+  }))
+  const estimateHint = computed(() => formatModelPoints(estimateHintValue.value))
+  const retryPointsTextValue = useModelPoints(() => modelQuote(pricingModel.value, {
     duration: 10,
     ratio: videoDetail.record?.aspectRatio,
-  })))
+  }))
+  const retryPointsText = computed(() => formatModelPoints(retryPointsTextValue.value))
   async function loadPricing() {
     try {
       const models = await fetchCommonAiModels(CommonModelType.VIDEO)
@@ -414,6 +417,7 @@ export function useShopVideo() {
       return
     }
     if (item.videoStatus === SHOP_VIDEO_STATUS.FAIL) {
+      addToast(item.errorMessage || '视频生成失败', 'error')
       return
     }
     const type = activeTab.value === 'generate' ? SHOP_VIDEO_TYPE.GENERATE : SHOP_VIDEO_TYPE.REPLICATE

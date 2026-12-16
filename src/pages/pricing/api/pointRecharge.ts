@@ -9,10 +9,13 @@ export interface PointRechargePackage {
   originalPriceFen?: number | null
   originalPriceYuan?: number | null
   discountRate?: number | null
+  bonusPoints?: number
   points: number
+  policyVersion: number
+  apimartQuotaPoints?: number
 }
 
-export type PointRechargeOrderStatus = 'PENDING' | 'PAID' | 'CLOSED'
+export type PointRechargeOrderStatus = 'PENDING' | 'PAID' | 'CLOSED' | 'FAILED'
 
 export interface PointRechargeOrder {
   orderNo: string
@@ -20,7 +23,10 @@ export interface PointRechargeOrder {
   packageName: string
   amountFen: number
   amountYuan: number
+  bonusPoints?: number
   points: number
+  policyVersion: number
+  apimartQuotaPoints?: number
   channelCode: string
   status: PointRechargeOrderStatus
   /** 支付宝电脑网站支付 qr_pay_mode=4 嵌入式二维码地址，用 iframe 展示 */
@@ -40,9 +46,11 @@ export async function getPointPackages(): Promise<PointRechargePackage[]> {
 export async function createPointRechargeOrder(
   packageId: number,
   channelCode = 'alipay_qr',
+  amountFen?: number,
 ): Promise<PointRechargeOrder> {
   return http.post<PointRechargeOrder>('/admin-api/pay/point-orders', {
-    packageId,
+    packageId: packageId || undefined,
+    amountFen,
     channelCode,
   })
 }
@@ -54,5 +62,13 @@ export async function getPointRechargeOrder(
 ): Promise<PointRechargeOrder> {
   return http.get<PointRechargeOrder>(`/admin-api/pay/point-orders/${encodeURIComponent(orderNo)}`, {
     sync,
+  })
+}
+
+export const RECHARGE_PAGE_SIZE = 10
+
+export function getMyRechargeOrders(pageNo: number, status?: 'PAID' | 'FAILED') {
+  return http.get<{ list: PointRechargeOrder[]; total: number }>('/admin-api/pay/point-orders/my-page', {
+    pageNo, pageSize: RECHARGE_PAGE_SIZE, ...(status ? { status } : {}),
   })
 }

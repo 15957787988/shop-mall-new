@@ -193,7 +193,7 @@ import {
   fetchCommonAiModels,
   type CommonAiModelItem,
 } from '@/service/api/ai-model'
-import { estimateModelPoints } from '@/lib/modelPricing'
+import { modelQuote, useModelPoints } from '@/composables/useModelPoints'
 const ApertureIcon = defineComponent({
   render: () =>
     h(
@@ -285,18 +285,18 @@ const paramsSummary = computed(() =>
     ? `${imageFormat.value} · ${ratio.value} · ${resolution.value} `
     : `${ratio.value} · ${resolution.value} · ${duration.value}s `
 )
-const submitPointsLabel = computed(() => {
-  const unit = estimateModelPoints(currentModel.value, {
+const homePoints = useModelPoints(() =>
+  modelQuote(currentModel.value, {
     resolution: resolution.value,
     ratio: ratio.value,
     duration: duration.value,
     imageCount: 0,
+    outputFormat: mode.value === '/image' ? imageFormat.value.toLowerCase() : undefined,
     referenceVideo: false,
     generateAudio: true,
   })
-  if (unit !== null && unit > 0) return String(Math.round(unit * 100) / 100)
-  return mode.value === '/image' ? '60' : '120'
-})
+)
+const submitPointsLabel = computed(() => homePoints.value == null ? '—' : String(homePoints.value))
 function syncDefaultSelections() {
   const first = activeModels.value.find((m) => !m.disabled) || activeModels.value[0]
   selectedModelId.value = first?.id

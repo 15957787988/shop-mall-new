@@ -275,7 +275,8 @@
 
 <script setup>
 import { isDepthPendingNode } from '../../utils/videoDepth'
-import { estimateModelPoints, formatModelPoints } from '@/lib/modelPricing'
+import { formatModelPoints } from '@/lib/modelPricing'
+import { modelQuote, useModelPoints } from '@/composables/useModelPoints'
 import { isSeedance } from '../../utils/seedanceConstraints.js'
 /**
  * AIPanel — floating AI input panel at canvas bottom center
@@ -1928,19 +1929,22 @@ async function validateVideoRefImages(urls) {
 }
 
 // ── Points estimate ───────────────────────────────────────────────────────────
-function currentEstimatedPoints() {
+const modelPoints = useModelPoints(() => {
   if (currentMode.value === 'image') {
-    return estimateModelPoints(currentModel.value, {
+    return modelQuote(currentModel.value, {
       resolution: imageRes.value, ratio: imageRatio.value, count: imageCount.value, imageCount: collectRefImages().length,
     })
   }
   if (currentMode.value === 'video') {
-    return estimateModelPoints(currentModel.value, {
+    return modelQuote(currentModel.value, {
       resolution: videoRes.value, ratio: videoRatio.value, duration: videoDurationNum.value,
-      referenceVideo: collectRefVideos().length > 0, count: videoCount.value, generateAudio: true,
+      referenceVideo: collectRefVideos().length > 0, count: videoCount.value, generateAudio: true, imageCount: collectRefImages().length,
     })
   }
-  return 0.05
+  return null
+})
+function currentEstimatedPoints() {
+  return currentMode.value === 'text' ? 0.05 : modelPoints.value
 }
 
 const estimatedPoints = computed(() => formatModelPoints(currentEstimatedPoints()))

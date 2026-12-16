@@ -1,3 +1,4 @@
+import { submitGeneration } from '@/service/generationSubmission'
 import http from '@/service/http'
 import type { PageResult } from '@/types/api'
 
@@ -41,6 +42,7 @@ export interface ShopVideoRecord {
   videoUrl?: string
   coverUrl?: string
   videoStatus: number
+  errorMessage?: string
   createTime?: string | number
   finishTime?: string
   country?: string
@@ -80,12 +82,12 @@ export function isShopVideoFinished(status: number): boolean {
 
 /** 生成爆款视频，返回视频记录 ID 列表 */
 export async function generateShopVideo(req: ShopVideoGenerateReq): Promise<number[]> {
-  return http.post<number[]>(`${PREFIX}/generate`, req)
+  return submitGeneration<number[]>(`${PREFIX}/generate`, req, true)
 }
 
 /** 爆款复刻，返回视频记录 ID */
 export async function replicateShopVideo(req: ShopVideoReplicateReq): Promise<number> {
-  return http.post<number>(`${PREFIX}/replicate-write`, req)
+  return submitGeneration<number>(`${PREFIX}/replicate-write`, req, true)
 }
 
 /** 分页查询爆款视频 */
@@ -102,5 +104,5 @@ export async function getShopVideo(id: number): Promise<ShopVideoRecord> {
 
 /** 重新生成爆款视频，返回新视频记录 ID */
 export async function regenerateShopVideo(id: number): Promise<number> {
-  return http.post<number>(`${PREFIX}/regenerate`, { id })
+  return submitGeneration<number>(`${PREFIX}/regenerate`, { id }, true)
 }

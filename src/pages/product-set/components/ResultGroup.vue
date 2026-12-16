@@ -84,6 +84,11 @@ const deletingIds = ref(new Set<string>())
 const viewerVisible = ref(false)
 const viewerIndex = ref(0)
 
+const previewRatio = computed(() => {
+  const match = props.group.ratio?.trim().match(/^([1-9]\d*)\s*[:/x×]\s*([1-9]\d*)$/i)
+  return match ? `${match[1]} / ${match[2]}` : '1 / 1'
+})
+
 const previewList = computed(() => {
   const urls: string[] = []
   if (props.group.originalUrls?.length) {
@@ -204,6 +209,7 @@ function handleDownloadImage(image: SaleorImageItem) {
   }
 
   &__grid {
+    --product-set-ratio: v-bind(previewRatio);
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
     gap: var(--creation-item-gap);

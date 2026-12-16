@@ -50,6 +50,7 @@
         :user-avatar="displayUserAvatar"
         @login="onLoginClick"
         @logout="onLogoutClick"
+        @recharge="onBuyPointsClick?.()"
       />
     </div>
     <CreditDetailModal v-if="chargeOpen" :open="chargeOpen" @close="chargeOpen = false" />
@@ -87,7 +88,7 @@ function isActive(path: string) {
   return route.path === path
 }
 const chargeOpen = ref(false)
-const displayPoint = computed(() => props.userInfo?.point ?? 0)
+const displayPoint = computed(() => props.userInfo?.availablePoints ?? props.userInfo?.point ?? 0)
 const displayUserName = computed(() => props.userInfo?.nickname)
 const displayUserAvatar = computed(() => props.userInfo?.avatar)
 </script>

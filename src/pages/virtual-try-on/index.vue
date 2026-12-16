@@ -220,7 +220,8 @@ import { Alert, Button, Input, InputNumber, Radio, Select } from 'ant-design-vue
 import { CheckOutlined, ThunderboltOutlined } from '@ant-design/icons-vue'
 import ImageUpload from '@/components/UploadFile/src/ImageUpload.vue'
 import { loadStudioModels, type CommonAiModelItem } from '@/pages/virtual-try-on/api'
-import { estimateModelPoints, formatModelPoints } from '@/lib/modelPricing'
+import { formatModelPoints } from '@/lib/modelPricing'
+import { modelQuote, useModelPoints } from '@/composables/useModelPoints'
 import { useAuth } from '@/composables/useAuth'
 import { useToast } from '@/composables/useToast'
 import { ApiError } from '@/types/api'
@@ -343,9 +344,9 @@ const referenceError = computed(() => {
     ? `当前模型最多支持 ${limit} 张参考图，请减少素材或更换模型。`
     : ''
 })
-const points = computed(() => {
+const points = useModelPoints(() => {
   if (!currentModel.value || !outputs.value.length) return null
-  return estimateModelPoints(currentModel.value, {
+  return modelQuote(currentModel.value, {
     resolution: resolution.value,
     outputFormat: isGptImageFlare.value ? outputFormat.value : undefined,
     ratio: aspect.value,
