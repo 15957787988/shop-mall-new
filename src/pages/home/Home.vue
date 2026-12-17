@@ -21,6 +21,7 @@
           <div class="home-composer__body">
             <router-link
               class="home-composer__upload"
+              @click="requireUploadLogin"
               :to="{ path: mode, query: buildTargetQuery(false) }"
               aria-label="添加商品素材"
               title="添加商品素材"
@@ -145,7 +146,8 @@
             <button
               type="submit"
               class="home-composer__submit"
-              :class="{ 'is-ready': Boolean(draft.trim()) }"
+              :disabled="!isLoggedIn || !draft.trim()"
+              :class="{ 'is-ready': isLoggedIn && Boolean(draft.trim()) }"
             >
               <SparklesIcon />
               <span>{{ submitPointsLabel }}</span>
@@ -235,7 +237,7 @@ const SparklesIcon = defineComponent({
     ),
 })
 const router = useRouter()
-const { isLoggedIn } = useAuth()
+const { isLoggedIn, openLogin } = useAuth()
 const draft = ref('')
 const mode = ref('/image')
 const modelPopOpen = ref(false)
@@ -296,7 +298,9 @@ const homePoints = useModelPoints(() =>
     generateAudio: true,
   })
 )
-const submitPointsLabel = computed(() => homePoints.value == null ? '—' : String(homePoints.value))
+const submitPointsLabel = computed(() =>
+  homePoints.value == null ? '—' : String(homePoints.value)
+)
 function syncDefaultSelections() {
   const first = activeModels.value.find((m) => !m.disabled) || activeModels.value[0]
   selectedModelId.value = first?.id
@@ -321,7 +325,6 @@ function selectModel(id: number) {
     resolution.value = resolutionOptions.value[0]
 }
 async function loadComposerModels() {
-  if (!isLoggedIn.value) return
   try {
     const [imgs, vids] = await Promise.all([
       fetchCommonAiModels(CommonModelType.IMAGE),
@@ -348,7 +351,7 @@ const shortcuts = [
   { label: '商品图提示词', path: promptPath, icon: FormOutlined },
   // { label: '视频翻译', path: '/video-translation', icon: VideoCameraOutlined },
   { label: '链接解析', path: '/media-parser', icon: LinkOutlined },
-  { label: '音频创作', path: '/audio', icon: AudioOutlined },
+  // { label: '音频创作', path: '/audio', icon: AudioOutlined },
   { label: '资产库', path: '/agent-lib', icon: FolderOpenOutlined },
 ]
 const toolImages: Record<string, string> = {
@@ -368,7 +371,16 @@ function buildTargetQuery(autoGenerate: boolean): Record<string, string> {
   if (autoGenerate && draft.value.trim()) q.autoGenerate = '1'
   return q
 }
+function requireUploadLogin(event: MouseEvent) {
+  if (isLoggedIn.value) return
+  event.preventDefault()
+  openLogin()
+}
 function startCreation() {
+  if (!isLoggedIn.value) {
+    openLogin()
+    return
+  }
   router.push({ path: mode.value, query: buildTargetQuery(true) })
 }
 </script>

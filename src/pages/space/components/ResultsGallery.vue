@@ -9,7 +9,7 @@
       </div>
 
     </header>
-    <Alert v-if="error" type="warning" show-icon :message="error" class="results-gallery__alert">
+    <Alert v-if="isLoggedIn && error" type="warning" show-icon :message="error" class="results-gallery__alert">
       <template #action><Button size="small" :loading="loading" @click="load(1)">重试</Button></template>
     </Alert>
     <div v-if="!isLoggedIn" class="results-gallery__empty">

@@ -9,25 +9,16 @@
       </div>
 
     </header>
-    <Alert v-if="error" type="warning" show-icon :message="error" class="results-gallery__alert">
+    <Alert v-if="isLoggedIn && error" type="warning" show-icon :message="error" class="results-gallery__alert">
       <template #action
         ><Button size="small" :loading="loading" @click="load(1)">重试</Button></template
       >
     </Alert>
-    <div v-if="!isLoggedIn" class="results-gallery__empty">
-      <FolderOpenOutlined />
-      <h3>把每一次创作留在这里</h3>
-      <p>登录后可查看和下载你的作品。</p>
-      <Button @click="openLogin()">登录账户</Button>
-    </div>
+    <CreationDemo v-if="!isLoggedIn" tool="product-retouch" />
     <div v-else-if="loading && !works.length" class="results-gallery__empty">
       <GenerationLoading label="正在读取作品…" />
     </div>
-    <div v-else-if="!works.length && !error" class="results-gallery__empty">
-      <PictureOutlined />
-      <h3>好作品，从这里开始</h3>
-      <p>上传素材、选择输出内容，生成结果会显示在这里。</p>
-    </div>
+    <CreationDemo v-else-if="!works.length && !error" tool="product-retouch" />
     <div v-else class="results-gallery__grid">
       <article v-for="work in works" :key="work.id" class="result-tile">
         <button
@@ -104,6 +95,7 @@
 </template>
 <script setup lang="ts">
 import StudioWorkDate from '@/components/studio/StudioWorkDate.vue'
+import CreationDemo from '@/components/CreationDemo.vue'
 import GenerationLoading from '@/components/ui/GenerationLoading.vue'
 import ResultPagination from '@/components/ui/ResultPagination.vue'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'

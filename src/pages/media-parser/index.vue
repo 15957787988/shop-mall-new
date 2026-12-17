@@ -2,13 +2,13 @@
   <PageContainer>
     <main class="media-parser">
       <header><span>素材工具</span><h1>粘贴链接，保存创作素材。</h1><p>抖音 · 小红书</p></header>
-      <Alert v-if="configured === false" type="warning" show-icon message="链接解析服务未启动或不可用，请联系管理员" />
+      <Alert v-if="isLoggedIn && configured === false" type="warning" show-icon message="链接解析服务未启动或不可用，请联系管理员" />
       <form class="media-parser__input" @submit.prevent="submit">
         <label for="share-link">分享链接</label>
         <Input.TextArea id="share-link" name="shareLink" required autocapitalize="none" autocorrect="off" :spellcheck="false" v-model:value="text" :maxlength="4096" :rows="3" placeholder="粘贴视频或图集的分享链接，带文案也可以" :disabled="busy" />
-        <div><span>每次解析一条链接</span><Button html-type="submit" type="primary" :loading="busy" :disabled="busy || !!action || configured !== true">{{ busy ? stateLabel : '开始解析' }}</Button></div>
+        <div><span>每次解析一条链接</span><Button html-type="submit" type="primary" :loading="busy" :disabled="!isLoggedIn || busy || !!action || configured !== true">{{ busy ? stateLabel : '开始解析' }}</Button></div>
       </form>
-      <Alert v-if="error" type="error" show-icon :message="error" />
+      <Alert v-if="isLoggedIn && error" type="error" show-icon :message="error" />
       <section v-if="task" class="media-parser__results" aria-live="polite">
         <header><div><span>{{ task.platform }}</span><h2>{{ task.title }}</h2></div><Button class="media-action" aria-label="打包下载" title="打包下载" v-if="task.state === 'ready'" :loading="action === 'zip'" :disabled="!!action" @click="download()"><DownloadOutlined /></Button></header>
         <p v-if="busy">{{ stateLabel }}，请稍候…</p>
@@ -34,11 +34,13 @@
   </PageContainer>
 </template>
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useAuth } from '@/composables/useAuth'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Alert, Button, Input, Modal, message } from 'ant-design-vue'
 import { DownloadOutlined, LinkOutlined, PictureOutlined, PlayCircleOutlined } from '@ant-design/icons-vue'
 import PageContainer from '@/components/ui/PageContainer.vue'
 import { getConfig, getMedia, releaseTask, parseLink, saveAsset, type ParseTask } from './api'
+const { isLoggedIn, openLogin, sessionVersion } = useAuth()
 const text = ref(''), error = ref(''), configured = ref<boolean>(), busy = ref(false), action = ref('')
 const task = ref<ParseTask>(), thumbs = ref<Record<number, string>>({})
 const previewOpen = ref(false), previewUrl = ref(''), previewKind = ref('image')
@@ -47,18 +49,22 @@ const stateLabel = computed(() => '正在解析链接')
 const explain = (e: unknown) => e instanceof Error ? e.message : '操作失败，请重试'
 function clearUrls() { Object.values(thumbs.value).forEach(URL.revokeObjectURL); thumbs.value = {} }
 async function submit() {
+  if (!isLoggedIn.value) { openLogin(); return }
   if (busy.value || action.value) return
+  const session = sessionVersion.value
   busy.value = true; error.value = ''; clearUrls(); closePreview()
   const previous = task.value?.id
   task.value = undefined
   if (previous) await releaseTask(previous).catch(() => undefined)
   try {
-    task.value = await parseLink(text.value)
-    if (disposed) return
+    const result = await parseLink(text.value)
+    if (disposed || !isLoggedIn.value || session !== sessionVersion.value) return
+    task.value = result
     if (task.value.state !== 'ready') throw new Error('解析尚未完成或失败，请稍后重新解析')
   } catch (e: unknown) { error.value = explain(e) } finally { busy.value = false }
 }
 async function run(key: string, fn: () => Promise<void>) {
+  if (!isLoggedIn.value) { openLogin(); return }
   if (action.value) return
   action.value = key; error.value = ''
   try { await fn() } catch (e: unknown) { error.value = explain(e) } finally { action.value = '' }
@@ -84,7 +90,16 @@ async function download(index?: number) {
 async function save(index: number) {
   await run(`save-${index}`, async () => { if (task.value) { await saveAsset(task.value.id, index); message.success('已保存到资产库') } })
 }
-onMounted(async () => { try { configured.value = (await getConfig()).ready } catch (e: unknown) { error.value = explain(e) } })
+async function loadConfig() {
+  if (!isLoggedIn.value) { configured.value = undefined; return }
+  const session = sessionVersion.value
+  try {
+    const result = await getConfig()
+    if (!disposed && isLoggedIn.value && session === sessionVersion.value) configured.value = result.ready
+  } catch (e: unknown) { error.value = explain(e) }
+}
+watch([isLoggedIn, sessionVersion], () => { error.value = ''; task.value = undefined; closePreview(); clearUrls(); void loadConfig() })
+onMounted(loadConfig)
 onBeforeUnmount(() => { disposed = true; closePreview(); clearUrls() })
 </script>
 <style scoped lang="scss">

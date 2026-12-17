@@ -14,13 +14,7 @@
       </div>
     </header>
 
-    <section v-if="activeTab === 'templates' && !canBrowseTemplates" class="template-login-state">
-      <h3>登录后浏览精选模板</h3>
-      <p>找到适合你的商品模板，一键复制到画布开始创作。</p>
-      <button type="button" class="login-btn" @click="openLogin()">登录，探索模板</button
-      ><button type="button" @click="router.push('/templates')">先看看灵感案例</button>
-    </section>
-    <section v-else-if="activeTab === 'templates'" class="tpl-section">
+    <section v-if="activeTab === 'templates'" class="tpl-section">
       <div class="filter-row">
         <div class="search-wrap">
           <Icon icon="lucide:search" :size="17" class="search-icon" aria-hidden="true" />
@@ -306,7 +300,6 @@ const fetchTemplateList = templateApi.list
 
 const router = useRouter()
 const { openLogin, isLoggedIn } = useAuth()
-const canBrowseTemplates = computed(() => isLoggedIn.value)
 const projectStore = useProjectStore()
 const {
   projects,
@@ -343,6 +336,10 @@ function resetGalleryScroll() {
 }
 
 function switchTab(tab) {
+  if (tab === 'mine' && !isLoggedIn.value) {
+    openLogin()
+    return
+  }
   if (activeTab.value === tab) return
   clearTimeout(keywordTimer)
   templateRequest++
@@ -447,7 +444,6 @@ async function deleteMine(p, e) {
 }
 
 async function loadCategories() {
-  if (!getAccessToken()) return
   try {
     categories.value = (await fetchTemplateCategories()) ?? []
   } catch (e) {
@@ -476,7 +472,6 @@ function onSearchEnter() {
 }
 
 async function loadTemplates(reset = true) {
-  if (!getAccessToken()) return
   if (activeTab.value !== 'templates') return
   if (reset) {
     templatesCurrent.value = 1
@@ -519,6 +514,7 @@ async function loadTemplates(reset = true) {
 }
 
 async function loadProjectPage(page = 1) {
+  if (!isLoggedIn.value) return
   failedProjectPage.value = null
   try {
     await projectStore.fetchProjects(page)
@@ -554,7 +550,10 @@ watch(keyword, () => {
 })
 
 watch(isLoggedIn, (loggedIn) => {
-  if (!loggedIn) return
+  if (!loggedIn) {
+    if (activeTab.value === 'mine') switchTab('templates')
+    return
+  }
   if (activeTab.value === 'templates') {
     loadCategories()
     loadTemplates(true)

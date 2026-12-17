@@ -111,8 +111,8 @@
           </section>
         </fieldset>
         <footer class="translation__footer">
-          <p v-if="error" class="translation__error" role="alert">{{ error }}</p>
-          <p v-if="!config?.ready" role="status">{{ config?.message || '正在读取服务配置…' }}</p>
+          <p v-if="isLoggedIn && error" class="translation__error" role="alert">{{ error }}</p>
+          <p v-if="isLoggedIn && !config?.ready" role="status">{{ config?.message || '正在读取服务配置…' }}</p>
           <Button
             block
             type="primary"
@@ -120,14 +120,14 @@
             html-type="submit"
             :loading="submitting"
             :disabled="
-              !config?.ready ||
+              !isLoggedIn || !config?.ready ||
               uploading ||
               (!pending &&
                 (!videoUrl || seconds <= 0 || seconds > 600 || sourceLanguage === targetLanguage))
             "
             >{{ pending ? '核对并继续原请求' : '开始翻译' }}</Button
           >
-          <small
+          <small v-if="isLoggedIn"
             >{{ estimate }}<template v-if="seconds"> · {{ seconds.toFixed(1) }} 秒</template></small
           >
         </footer>
@@ -303,7 +303,7 @@ async function remove(task: TranslationTask) {
     action.value = ''
   }
 }
-const { isLoggedIn, userInfo, openLogin } = useAuth()
+const { isLoggedIn, userInfo, openLogin, sessionVersion } = useAuth()
 const videoUrl = ref(''),
   sourceLanguage = ref('zh'),
   targetLanguage = ref('en'),
@@ -399,6 +399,7 @@ function validateSourceFile(file: File) {
   return true
 }
 function selectSource(value: string | string[]) {
+  if (!isLoggedIn.value) { openLogin(); return }
   if (disposed || submitting.value || pending.value) return
   videoUrl.value = Array.isArray(value) ? value[0] || '' : value
   seconds.value = 0
@@ -419,9 +420,10 @@ async function refresh() {
   if (disposed || loading || !isLoggedIn.value) return
   loading = true
   const owner = userInfo.value?.id
+  const session = sessionVersion.value
   try {
     const [result, currentBalance] = await Promise.all([getTasks(), getTranslationBalance().catch(() => undefined)])
-    if (!disposed && owner === userInfo.value?.id) {
+    if (!disposed && isLoggedIn.value && session === sessionVersion.value && owner === userInfo.value?.id) {
       balance.value = currentBalance
       tasks.value = result
       listError.value = ''
@@ -431,14 +433,18 @@ async function refresh() {
       }
     }
   } catch {
-    listError.value = '任务列表读取失败，将自动重试'
+    if (isLoggedIn.value && session === sessionVersion.value) listError.value = '任务列表读取失败，将自动重试'
   } finally {
     loading = false
   }
 }
 async function tick() {
+  const session = sessionVersion.value
   await refresh()
-  if (!disposed) timer = setTimeout(tick, 8000)
+  if (!disposed && isLoggedIn.value && session === sessionVersion.value) {
+    clearTimeout(timer)
+    timer = setTimeout(tick, 8000)
+  }
 }
 async function submit() {
   if (submitting.value || uploading.value) return
@@ -501,8 +507,10 @@ function stateName(state: string) {
   )
 }
 watch(
-  () => userInfo.value?.id,
+  [isLoggedIn, sessionVersion, () => userInfo.value?.id],
   () => {
+    clearTimeout(timer)
+    loading = false
     selected.value = undefined
     page.value = 1
     balance.value = undefined
@@ -512,22 +520,29 @@ watch(
     seconds.value = 0
     try {
       const saved = localStorage.getItem(storageKey())
-      if (saved) pending.value = JSON.parse(saved) as TranslationRequest
+      if (isLoggedIn.value && saved) pending.value = JSON.parse(saved) as TranslationRequest
     } catch {
       error.value = '本地请求记录读取失败'
     }
-    void refresh()
+    void tick()
   },
   { immediate: true }
 )
-onMounted(async () => {
+async function loadTranslationConfig() {
+  if (!isLoggedIn.value) { config.value = undefined; return }
   try {
-    config.value = await getConfig()
+    const session = sessionVersion.value
+    const result = await getConfig()
+    if (disposed || !isLoggedIn.value || session !== sessionVersion.value) return
+    config.value = result
   } catch {
     error.value = '服务配置读取失败，请刷新重试'
   }
+  clearTimeout(timer)
   void tick()
-})
+}
+watch(isLoggedIn, () => { error.value = ''; void loadTranslationConfig() })
+onMounted(() => { void loadTranslationConfig() })
 onUnmounted(() => {
   disposed = true
   if (timer) clearTimeout(timer)

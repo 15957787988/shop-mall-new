@@ -115,7 +115,7 @@
           @error="onPreviewError"
         />
         <p v-if="previewError" class="audio-error" role="status">{{ previewError }}</p>
-        <p v-if="error" class="audio-error" role="alert">{{ error }}</p>
+        <p v-if="isLoggedIn && error" class="audio-error" role="alert">{{ error }}</p>
         <p v-if="config && !config.ready" class="audio-notice" role="status">
           {{ config.message }}
         </p>
@@ -126,7 +126,7 @@
             html-type="submit"
             size="large"
             :loading="submitting"
-            :disabled="!lyrics.trim() || !config?.ready"
+            :disabled="!isLoggedIn || !lyrics.trim() || !config?.ready"
             ><SoundOutlined />{{
               pending
                 ? '核对并继续原请求'
@@ -302,7 +302,7 @@ import {
   type AudioTask,
   type AudioTrack,
 } from './api'
-const { isLoggedIn, userInfo, openLogin } = useAuth()
+const { isLoggedIn, userInfo, openLogin, sessionVersion } = useAuth()
 const lyrics = ref(''),
   style = ref('rap'),
   error = ref('')
@@ -550,7 +550,7 @@ async function submit() {
   }
 }
 watch(
-  () => userInfo.value?.id,
+  [isLoggedIn, sessionVersion, () => userInfo.value?.id],
   () => {
     closePlayer()
     version++
@@ -564,15 +564,20 @@ watch(
     void load()
   }
 )
-onMounted(async () => {
-  restorePending()
+async function loadAudioConfig() {
+  const session = sessionVersion.value
+  if (!isLoggedIn.value) { config.value = undefined; return }
   try {
-    config.value = await getAudioConfig()
+    const result = await getAudioConfig()
+    if (disposed || !isLoggedIn.value || session !== sessionVersion.value) return
+    config.value = result
   } catch (e) {
     error.value = e instanceof Error ? e.message : '配置读取失败'
   }
   void load()
-})
+}
+watch(isLoggedIn, () => { error.value = ''; void loadAudioConfig() })
+onMounted(() => { if (isLoggedIn.value) restorePending(); void loadAudioConfig() })
 onBeforeUnmount(() => {
   closePlayer()
   previewAudio.value?.pause()

@@ -22,7 +22,7 @@
         </div>
         <div class="asset-library__actions">
 
-          <Button type="primary" :loading="uploading" :disabled="!isLoggedIn" @click="uploadInput?.click()"
+          <Button type="primary" :loading="uploading" @click="isLoggedIn ? uploadInput?.click() : openLogin()"
             ><UploadOutlined />上传素材</Button
           >
           <input
@@ -38,7 +38,7 @@
       <p v-if="!selectable" class="asset-library__hint">
         仅展示本人上传的素材。移除资产记录不会删除原文件或影响已使用的作品。
       </p>
-      <Alert v-if="error" :message="error" type="error" show-icon />
+      <Alert v-if="isLoggedIn && error" :message="error" type="error" show-icon />
       <Spin :spinning="loading">
         <div class="asset-library__grid">
           <article
@@ -124,7 +124,7 @@
         </div>
         <Empty
           v-if="!loading && !error && !items.length"
-          description="暂无上传素材，请先上传图片、视频或音频"
+          description="暂无数据"
         />
       </Spin>
       <footer class="asset-library__footer">
@@ -212,7 +212,7 @@ const props = withDefaults(defineProps<Props>(), {
 })
 const emit = defineEmits<{ select: [assets: LibraryAsset[]]; cancel: [] }>()
 const { addToast } = useToast()
-const { isLoggedIn, sessionVersion } = useAuth()
+const { isLoggedIn, sessionVersion, openLogin } = useAuth()
 const kind = ref(props.kinds.length === 1 ? props.kinds[0] : '')
 const scope = ref('all')
 const pageNo = ref(1)
@@ -299,7 +299,7 @@ async function load() {
     items.value = []
     total.value = 0
     loading.value = false
-    error.value = '请先登录后使用个人资产库'
+    error.value = ''
     return
   }
   loading.value = true

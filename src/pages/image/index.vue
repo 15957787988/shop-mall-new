@@ -3,7 +3,7 @@
     <div class="studio studio--gallery">
       <aside class="studio__form">
         <div class="studio__form-scroll scroll-area">
-          <section v-if="isLoggedIn" class="studio__section">
+          <section class="studio__section">
             <h3 class="studio__label">模型</h3>
             <Select
               v-model:value="modelId"
@@ -12,7 +12,7 @@
               placeholder="加载模型…"
               class="studio__control"
             />
-            <p v-if="modelsError" class="studio__error">{{ modelsError }}</p>
+            <p v-if="isLoggedIn && modelsError" class="studio__error">{{ modelsError }}</p>
             <p v-else-if="!modelsLoading && !models.length" class="studio__hint">暂无可用模型</p>
           </section>
 
@@ -21,7 +21,7 @@
             <ReferencePrompt ref="promptEditor" v-model="prompt" :images="refImages" :rows="6" :maxlength="2000" />
           </section>
 
-          <section v-if="isLoggedIn" class="studio__section">
+          <section class="studio__section">
             <h3 class="studio__label">参数</h3>
             <div class="studio__grid">
               <label
@@ -84,12 +84,12 @@
             type="primary"
             block
             size="large"
-            :disabled="isLoggedIn && !canSubmit"
+            :disabled="!isLoggedIn || !canSubmit"
             :title="currentModel?.pricing?.note"
             :loading="submitting"
             @click="handleGenerate"
           >
-            {{ isLoggedIn ? '生成' + pointsText : '登录 / 注册后选择模型' }}
+            {{ isLoggedIn ? '生成' + pointsText : '登录后生成' }}
           </Button>
         </div>
       </aside>
@@ -507,6 +507,7 @@ watch(isLoggedIn, (loggedIn) => {
 
 onMounted(() => {
   if (!isLoggedIn.value) {
+    void loadModels()
     // 游客确认登录后仍须先查看计费，再主动提交。
     if (route.query.autoGenerate === '1') {
       const nextQuery = { ...route.query }

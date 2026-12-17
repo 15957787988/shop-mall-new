@@ -32,14 +32,14 @@
                   v-model:value="market"
                   class="film-control"
                   :options="marketOptions"
-                  :disabled="busy" /></label
+                  :disabled="!isLoggedIn || busy" /></label
               ><label for="film-language"
                 >语言<Select
                   id="film-language"
                   v-model:value="language"
                   class="film-control"
                   :options="languageOptions"
-                  :disabled="busy"
+                  :disabled="!isLoggedIn || busy"
               /></label>
             </div>
             <label for="film-ratio">视频比例</label>
@@ -48,7 +48,7 @@
               v-model:value="ratio"
               class="film-control"
               :options="ratioOptions"
-              :disabled="busy"
+              :disabled="!isLoggedIn || busy"
             />
             <label id="film-duration-label" for="film-duration">时长 {{ duration }}s</label>
             <Slider
@@ -60,7 +60,7 @@
               :step="1"
               aria-label-for-handle="视频时长"
               :tooltip-open="false"
-              :disabled="busy"
+              :disabled="!isLoggedIn || busy"
             />
             <div class="film-parameters">
               <div class="film-settings">
@@ -71,7 +71,7 @@
                     class="film-control"
                     :options="modelOptions"
                     :loading="loading"
-                    :disabled="busy"
+                    :disabled="!isLoggedIn || busy"
                     placeholder="选择图生视频模型"
                 /></label>
                 <label for="film-resolution"
@@ -80,7 +80,7 @@
                     v-model:value="resolution"
                     class="film-control"
                     :options="resolutionOptions"
-                    :disabled="busy"
+                    :disabled="!isLoggedIn || busy"
                 /></label>
               </div>
             </div>
@@ -95,7 +95,7 @@
               </h2>
               <AiWriteButton
                 :loading="analyzing"
-                :disabled="!images.length || busy || uploading"
+                :disabled="!isLoggedIn || !images.length || busy || uploading"
                 @click="analyze"
               />
             </header>
@@ -107,7 +107,7 @@
               placeholder="请填写商品名称及有依据的卖点或要求，也可上传后使用 AI 帮写"
               aria-required="true"
               show-count
-              :disabled="busy"
+              :disabled="!isLoggedIn || busy"
             />
             <p class="film-muted">
               请填写商品名称及有依据的卖点或要求，核对 AI 帮写结果后再生成视频。
@@ -125,7 +125,7 @@
               v-model:value="selectedType"
               class="film-types"
               aria-label="视频类型，单选"
-              :disabled="busy"
+              :disabled="!isLoggedIn || busy"
               ><Radio
                 v-for="option in typeOptions"
                 :key="option.value"
@@ -150,7 +150,7 @@
               v-if="modelImages.length"
               html-type="button"
               type="text"
-              :disabled="busy"
+              :disabled="!isLoggedIn || busy"
               @click="modelImages = []"
               >移除模特形象</Button
             >
@@ -165,10 +165,10 @@
             html-type="submit"
             size="large"
             block
-            :disabled="loading || busy || uploading || !!validationError"
+            :disabled="!isLoggedIn || loading || busy || uploading || !!validationError"
             >生成视频（1条 · {{ pointsText }}）</Button
           >
-          <span role="status">{{
+          <span v-if="isLoggedIn" role="status">{{
             uploading
               ? '商品图正在上传，请稍候'
               : validationError || error || '后台自动规划脚本并生成视频，按模型实际返回结算'
@@ -311,6 +311,7 @@ import { marketCodeOptions, languageCodeOptions } from '@/constants/creation-opt
 import ResultPagination from '@/components/ui/ResultPagination.vue'
 import StudioPromptDetails from '@/components/studio/StudioPromptDetails.vue'
 import '@/pages/product-video/video.scss'
+import { useAuth } from '@/composables/useAuth'
 import { computed, onBeforeMount, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue'
 import { suppressMediaReferrer } from '@/lib/media-referrer'
 import {
@@ -348,6 +349,8 @@ onBeforeMount(() => {
 onUnmounted(() => {
   restoreReferrer?.()
 })
+const { isLoggedIn, openLogin, sessionVersion } = useAuth()
+
 const failedExamples = ref(new Set<string>())
 const exampleVideos = [
   'https://xiuxiu-pro-pre-new.meitudata.com/viral_video_storage/result/62fcdaafb7c65553830a7f3b514c8dce.mp4',
@@ -355,7 +358,7 @@ const exampleVideos = [
   'https://xiuxiu-pro-new.meitudata.com/poster/4357dfb92b5f04b870d26fc4f086ba79.mp4',
   'https://xiuxiu-pro-new.meitudata.com/poster/daa27f37d9530e1f9c9dab5f5369242b.mp4',
   'https://xiuxiu-pro-new.meitudata.com/poster/fa07801d6c0fa1a2f74be86f56e6f632.mp4',
-  'https://getapib.org/video/9998203728990670-0dd404db-9afc-45bf-84e9-d60ec1666289-video_task_01M8X1D3WCKKJJZZCWWJVAX40T.mp4',
+  'https://static.pixpix.media/pixpix/2026/11/26/f9048ebdb421463b818ea9d7b8603b63.mp4',
   'https://static.pixpix.media/pixpix/2026/11/24/dc55bdef1a2b4ff2a3c773d13f5b526b.mp4',
   'https://xiuxiu-pro-new.meitudata.com/poster/44fcf855f7865c11a54b81902a92be31.mp4',
 ]
@@ -568,6 +571,7 @@ async function analyze() {
 async function refresh() {
   const seq = ++pageSeq
   if (timer) clearTimeout(timer)
+  if (!isLoggedIn.value) { tasks.value = []; total.value = 0; selected.value = undefined; return }
   try {
     const result = await listFilms(page.value)
     if (!disposed && seq === pageSeq) {
@@ -586,6 +590,7 @@ function changePage(value: number) {
   void refresh()
 }
 async function submit() {
+  if (!isLoggedIn.value) { openLogin(); return }
   if (busy.value || uploading.value) return
   if (validationError.value) {
     error.value = ''
@@ -655,6 +660,20 @@ async function remove(task: FilmTask) {
     error.value = explain(e)
   }
 }
+watch([isLoggedIn, sessionVersion], () => {
+  pageSeq++
+  clearTimeout(timer)
+  tasks.value = []
+  total.value = 0
+  selected.value = undefined
+  images.value = []
+  modelImages.value = []
+  title.value = ''
+  facts.value = ''
+  error.value = ''
+  page.value = 1
+  void loadFilmConfig()
+})
 onMounted(() => {
   void loadStudioModels('image')
     .then((models) => {
@@ -667,19 +686,26 @@ onMounted(() => {
       imageModelsLoading.value = false
     })
 })
-onMounted(async () => {
+let configSeq = 0
+async function loadFilmConfig() {
+  const seq = ++configSeq
+  if (!isLoggedIn.value) { loading.value = false; config.value = undefined; return }
+  loading.value = true
   try {
-    config.value = await getConfig()
+    const result = await getConfig()
+    if (disposed || seq !== configSeq || !isLoggedIn.value) return
+    config.value = result
     modelId.value =
       config.value.models.find((model) => model.model === 'seedance-2-5-flash' && !model.disabled)
         ?.id || config.value.models.find((model) => !model.disabled)?.id
     await refresh()
   } catch (e: unknown) {
-    error.value = explain(e)
+    if (!disposed && seq === configSeq) error.value = explain(e)
   } finally {
-    loading.value = false
+    if (seq === configSeq) loading.value = false
   }
-})
+}
+onMounted(loadFilmConfig)
 onBeforeUnmount(() => {
   disposed = true
   ++pageSeq
@@ -917,16 +943,15 @@ onBeforeUnmount(() => {
 .film-results-scroll--examples {
   display: grid;
   place-items: center;
-  align-content: center;
-  container-type: size;
+  align-content: start;
+  container-type: inline-size;
 }
 .film-examples {
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  width: min(100%, 760px, calc((100vh - 220px) * 1.125));
-  width: min(100%, 760px, calc((100cqh - 44px) * 1.125 + 68px));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 20px;
+  width: min(100%, 1400px);
   padding: 16px;
   border-radius: 24px;
   background: var(--color-surface-1);
@@ -949,7 +974,8 @@ onBeforeUnmount(() => {
     container-type: normal;
   }
   .film-examples {
-    width: min(100%, 680px, calc((100vh - 100px) * 1.125));
+    width: 100%;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   }
 }
 .film-task-list {

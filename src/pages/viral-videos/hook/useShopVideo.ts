@@ -297,6 +297,7 @@ export function useShopVideo() {
 
   const canGenerate = computed(
     () =>
+      isLoggedIn.value &&
       tabFormState.generate.uploadedUrls.length > 0 &&
       tabFormState.generate.sellingPoints.trim().length > 0 &&
       totalVideoCount.value > 0 &&
@@ -306,6 +307,7 @@ export function useShopVideo() {
 
   const canReplicate = computed(
     () =>
+      isLoggedIn.value &&
       tabFormState.replicate.uploadedUrls.length > 0 &&
       Boolean(tabFormState.replicate.referenceVideoUrl) &&
       !replicatePolling.generating.value &&

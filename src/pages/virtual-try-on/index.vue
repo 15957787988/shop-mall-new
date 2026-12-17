@@ -2,10 +2,10 @@
   <div class="creation-workbench">
     <aside class="creation-form">
       <div class="creation-form__body scroll-area">
-        <Alert v-if="configError" type="warning" :message="configError"
+        <Alert v-if="isLoggedIn && configError" type="warning" :message="configError"
           ><template #action><Button @click="loadFashionConfig">重试</Button></template></Alert
         >
-        <Alert v-if="submitError" type="warning" show-icon :message="submitError" />
+        <Alert v-if="isLoggedIn && submitError" type="warning" show-icon :message="submitError" />
         <fieldset :disabled="locked" :inert="locked ? '' : undefined">
           <section
             v-for="group in uploadGroups"
@@ -68,7 +68,7 @@
                   :disabled="locked"
               /></label>
             </div>
-            <p v-if="modelsError" class="creation-error">
+            <p v-if="isLoggedIn && modelsError" class="creation-error">
               {{ modelsError }} <button type="button" @click="loadModels">重试</button>
             </p>
             <p v-if="referenceError" class="creation-error">{{ referenceError }}</p>
@@ -182,7 +182,7 @@
           size="large"
           block
           :loading="submitting || planning"
-          :disabled="submitting || planning || (!pendingItems && !canSubmit)"
+          :disabled="!isLoggedIn || submitting || planning || (!pendingItems && !canSubmit)"
           @click="generate"
           ><ThunderboltOutlined />{{
             planning

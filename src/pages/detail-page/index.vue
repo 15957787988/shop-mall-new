@@ -2,7 +2,7 @@
   <div class="creation-workbench">
     <aside class="creation-form">
       <div class="creation-form__body scroll-area">
-        <Alert v-if="submitError" type="warning" show-icon :message="submitError" />
+        <Alert v-if="isLoggedIn && submitError" type="warning" show-icon :message="submitError" />
         <fieldset :disabled="locked" :inert="locked ? '' : undefined">
           <section v-if="isFashion" class="creation-section">
             <h3>{{ tool.name }}</h3>
@@ -98,7 +98,7 @@
                   :disabled="locked"
               /></label>
             </div>
-            <p v-if="modelsError" class="creation-error">
+            <p v-if="isLoggedIn && modelsError" class="creation-error">
               {{ modelsError }} <button type="button" @click="loadModels">重试</button>
             </p>
             <p v-if="referenceError" class="creation-error">{{ referenceError }}</p>
@@ -174,7 +174,7 @@
           type="primary"
           size="large"
           block
-          :disabled="submitting || (!pendingItems && !canSubmit)"
+          :disabled="!isLoggedIn || submitting || (!pendingItems && !canSubmit)"
           @click="generate"
           ><ThunderboltOutlined />{{
             pendingItems

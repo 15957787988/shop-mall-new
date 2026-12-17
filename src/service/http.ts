@@ -75,6 +75,9 @@ function assertNotMock() {
   }
 }
 
+const publicToolPaths = ['/admin-api/ai/model/common/list', '/admin-api/ai/image/remix/config',
+  '/admin-api/ai/image/retouch/config', '/admin-api/ai/image/fashion/config']
+
 function mergeAxiosConfig(
   options?: HttpRequestOptions,
   extra?: AxiosRequestConfig,
@@ -100,7 +103,16 @@ function mergeAxiosConfig(
 
 axios.interceptors.request.use(
   (config) => {
-   // NProgress.start()
+    const path = (config.url || '').split('?')[0].replace(/^https?:\/\/[^/]+/, '')
+    const publicRead = config.method === 'get' && (publicToolPaths.includes(path) ||
+      /^\/admin-api\/canvas\/templates(?:\/(?:categories|[0-9]+))?$/.test(path))
+    if (publicRead && config.headers) delete config.headers.Authorization
+    const publicRequest = publicRead || /^\/admin-api\/system\/auth\//.test(path) ||
+      (config.method === 'get' && (/^\/admin-api\/pay\/point-packages$/.test(path) ||
+        /^\/admin-api\/playbook\//.test(path)))
+    if (!publicRequest && !getAccessToken() && !config.headers?.Authorization && path.includes('/admin-api/')) {
+      return Promise.reject(new ApiError('请先登录', 401))
+    }
     return config
   },
   (error) => {
@@ -219,6 +231,7 @@ const http: Http = {
 
   async fetchStream(url, body, options) {
     assertNotMock()
+    if (!options?.skipAuth && !getAccessToken()) throw new ApiError('请先登录', 401)
     try {
       const response = await fetch(resolveUrl(url), {
         method: 'POST',

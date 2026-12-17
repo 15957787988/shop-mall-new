@@ -2,8 +2,8 @@
   <div class="creation-workbench">
     <aside class="creation-form">
       <div class="creation-form__body scroll-area">
-        <Alert v-if="submitError" type="warning" show-icon :message="submitError" />
-        <Alert v-if="configError" type="warning" :message="configError"
+        <Alert v-if="isLoggedIn && submitError" type="warning" show-icon :message="submitError" />
+        <Alert v-if="isLoggedIn && configError" type="warning" :message="configError"
           ><template #action><Button @click="loadConfig">重试</Button></template></Alert
         >
         <fieldset :disabled="locked" :inert="locked ? '' : undefined">
@@ -79,7 +79,7 @@
                 >图片比例<Select v-model:value="aspect" :options="ratioOptions"
               /></label>
             </div>
-            <p v-if="modelsError" class="creation-error">
+            <p v-if="isLoggedIn && modelsError" class="creation-error">
               {{ modelsError }} <button type="button" @click="loadModels">重试</button>
             </p>
             <p v-if="referenceError" class="creation-error">{{ referenceError }}</p>
@@ -92,7 +92,7 @@
           size="large"
           block
           :loading="planning || submitting"
-          :disabled="planning || submitting || configLoading || (!pendingItems && !canSubmit)"
+          :disabled="!isLoggedIn || planning || submitting || configLoading || (!pendingItems && !canSubmit)"
           @click="generate"
         >
           <ThunderboltOutlined />{{

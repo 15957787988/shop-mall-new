@@ -15,7 +15,7 @@
             <p v-if="currentModel?.pricing?.billingSource === 'LOCAL_TARIFF'" class="studio__hint">
               {{ currentModel.pricing.note }}
             </p>
-            <p v-if="modelsError" class="studio__error">{{ modelsError }}</p>
+            <p v-if="isLoggedIn && modelsError" class="studio__error">{{ modelsError }}</p>
             <p v-else-if="!modelsLoading && !models.length" class="studio__hint">暂无可用模型</p>
           </section>
 
@@ -120,7 +120,7 @@
             type="primary"
             block
             size="large"
-            :disabled="!canSubmit"
+            :disabled="!isLoggedIn || !canSubmit"
             :title="currentModel?.pricing?.note"
             :loading="submitting"
             @click="handleGenerate"

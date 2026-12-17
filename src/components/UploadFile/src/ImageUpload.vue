@@ -146,7 +146,7 @@ const props = withDefaults(
     enablePrimary: false,
     primaryIndex: 0,
     fileType: () => ['image/jpeg', 'image/png', 'image/webp'],
-    requireLogin: false,
+    requireLogin: true,
     saveToLibrary: false,
     drag: true,
     preview: false,
@@ -226,10 +226,12 @@ watch(
 )
 
 function triggerSelect() {
+  if (!isLoggedIn.value) { openLogin(); return }
   if (canUpload.value) sourceOpen.value = true
 }
 
 function selectAssets(assets: LibraryAsset[]) {
+  if (!isLoggedIn.value) { openLogin(); return }
   try {
     const fresh = validateLibrarySelection(
       assets,
@@ -253,14 +255,15 @@ function selectAssets(assets: LibraryAsset[]) {
 }
 
 function selectLocal() {
+  if (!isLoggedIn.value) { openLogin(); return }
   uploadRef.value?.$el?.querySelector<HTMLInputElement>('input[type="file"]')?.click()
 }
 
 const beforeUpload: UploadProps['beforeUpload'] = (file, uploadFileList) => {
-  // if (props.requireLogin && !isLoggedIn.value) {
-  //   openLogin()
-  //   return Upload.LIST_IGNORE
-  // }
+  if (!isLoggedIn.value) {
+    openLogin()
+    return Upload.LIST_IGNORE
+  }
   if (props.fileSize && file.size / 1024 / 1024 >= props.fileSize) {
     addToast(`上传图片大小不能超过 ${props.fileSize}MB`, 'error')
     return Upload.LIST_IGNORE

@@ -69,7 +69,7 @@
             size="large"
             class="workspace__generate-btn"
             :loading="generating"
-            :disabled="generating || !prompt.trim()"
+            :disabled="!isLoggedIn || generating || !prompt.trim()"
             @click="handleGenerate"
           >
             <template v-if="generating" #icon>
@@ -396,6 +396,7 @@ const {
 })
 
 onMounted(async () => {
+  if (!isLoggedIn.value) return
   try {
     const rule = await getPointRuleByModelId(MODEL_ID_VOLCAN_IMAGE)
     cost.value = rule.costPoint
@@ -539,6 +540,7 @@ async function handleGenerate() {
 }
 
 async function loadHistory() {
+  if (!isLoggedIn.value) { openLogin(); return }
   historyLoading.value = true
   try {
     let items: HistoryItem[] = []

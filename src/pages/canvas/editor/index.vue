@@ -337,7 +337,7 @@ provide(CANVAS_PLAYBACK, playback)
 
 // The project endpoint authorizes the owner before any mutation is enabled.
 const pageLoaded = ref(false)
-const canEdit = computed(() => pageLoaded.value)
+const canEdit = computed(() => isLoggedIn.value && pageLoaded.value)
 const nodeTypes = Object.fromEntries(
   Object.entries(rawNodeTypes).map(([type, component]) => [
     type,
@@ -1211,7 +1211,14 @@ function unbindCanvasGestureGuards() {
 }
 
 watch(isLoggedIn, async (loggedIn) => {
-  if (!loggedIn) return
+  if (!loggedIn) {
+    loadSeq++
+    pageLoaded.value = false
+    clearTimeout(autoSaveTimer)
+    store.resetCanvas()
+    await router.replace('/canvas/index')
+    return
+  }
   userPointsStore.fetchUserPoints()
   if (pageLoaded.value) return
   loadedViewport = await loadProject(route.query.projectId)

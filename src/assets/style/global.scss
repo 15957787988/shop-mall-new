@@ -121,4 +121,12 @@ button:focus-visible, a:focus-visible, summary:focus-visible {
       text-overflow: ellipsis;
     }
   }
+
+  .ai-write-button.ant-btn {
+    overflow: visible;
+
+    > span:not(.anticon):not(.ant-btn-loading-icon) {
+      overflow: visible;
+    }
+  }
 }

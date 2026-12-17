@@ -2,8 +2,8 @@
   <div class="creation-workbench">
     <aside class="creation-form">
       <div class="creation-form__body scroll-area">
-        <Alert v-if="submitError" type="warning" show-icon :message="submitError" />
-        <Alert v-if="configError" type="warning" :message="configError"
+        <Alert v-if="isLoggedIn && submitError" type="warning" show-icon :message="submitError" />
+        <Alert v-if="isLoggedIn && configError" type="warning" :message="configError"
           ><template #action><Button @click="loadConfig">重试</Button></template></Alert
         >
         <fieldset :disabled="locked" :inert="locked ? '' : undefined">
@@ -74,7 +74,7 @@
                 >分辨率<Select v-model:value="resolution" :options="resolutionOptions"
               /></label>
             </div>
-            <p v-if="modelsError" class="creation-error">
+            <p v-if="isLoggedIn && modelsError" class="creation-error">
               {{ modelsError }} <button type="button" @click="loadModels">重试</button>
             </p>
             <div class="creation-fields">
@@ -94,7 +94,7 @@
           size="large"
           block
           :loading="planning || submitting"
-          :disabled="planning || submitting || configLoading || (!pendingItems && !canSubmit)"
+          :disabled="!isLoggedIn || planning || submitting || configLoading || (!pendingItems && !canSubmit)"
           @click="generate"
         >
           <ThunderboltOutlined />{{

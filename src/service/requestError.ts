@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { getAccessToken } from '@/lib/auth/storage'
 import { ApiError } from '@/types/api'
 import { showErrorToast } from '@/composables/useToast'
 
@@ -47,6 +48,6 @@ export function reportRequestError(error: unknown): unknown {
   if (axios.isCancel(error)
     || (error && typeof error === 'object' && (error as { name?: unknown }).name === 'AbortError')) return error
   const normalized = normalizeRequestError(error)
-  showErrorToast(normalized.message)
+  if (!(normalized instanceof ApiError && normalized.code === 401 && !getAccessToken())) showErrorToast(normalized.message)
   return normalized
 }

@@ -2,10 +2,10 @@
   <div class="creation-workbench">
     <aside class="creation-form">
       <div class="creation-form__body scroll-area">
-        <Alert v-if="configError" type="warning" :message="configError"
+        <Alert v-if="isLoggedIn && configError" type="warning" :message="configError"
           ><template #action><Button @click="loadFashionConfig">重试</Button></template></Alert
         >
-        <Alert v-if="submitError" type="warning" show-icon :message="submitError" />
+        <Alert v-if="isLoggedIn && submitError" type="warning" show-icon :message="submitError" />
         <fieldset :disabled="locked" :inert="locked ? '' : undefined">
           <section v-for="group in uploadGroups" :key="group.key" class="creation-section">
             <h3>
@@ -41,7 +41,7 @@
                   :disabled="locked"
               /></label>
             </div>
-            <p v-if="modelsError" class="creation-error">
+            <p v-if="isLoggedIn && modelsError" class="creation-error">
               {{ modelsError }} <button type="button" @click="loadModels">重试</button>
             </p>
             <p v-if="referenceError" class="creation-error">{{ referenceError }}</p>
@@ -117,7 +117,7 @@
           size="large"
           block
           :loading="submitting || planning"
-          :disabled="submitting || planning || (!pendingItems && !canSubmit)"
+          :disabled="!isLoggedIn || submitting || planning || (!pendingItems && !canSubmit)"
           @click="generate"
           ><ThunderboltOutlined />{{
             planning
@@ -168,8 +168,6 @@ import {
 import FashionSetResults from './components/FashionSetResults.vue'
 
 // ponytail: dev 预填参考图暂关
-const MOCK_REFERENCE_URL =
-  'https://storage.pixpix.media/pixpix/frontend/images/tools/apparel-set-1-1.webp'
 
 const route = useRoute()
 const fashionMode = ref<FashionMode>('basic')
@@ -389,17 +387,9 @@ watch(
     }
     if (typeof route.query.prompt === 'string')
       requirements.value = route.query.prompt.slice(0, 1000)
-    applyDevReferenceMock()
   },
   { immediate: true }
 )
-function applyDevReferenceMock() {
-  if (!import.meta.env.DEV) return
-  for (const group of uploadGroups.value) {
-    if (group.min > 0) references[group.key] = [MOCK_REFERENCE_URL]
-  }
-}
-watch(uploadGroups, applyDevReferenceMock, { immediate: true })
 async function loadModels() {
   modelsLoading.value = true
   modelsError.value = ''

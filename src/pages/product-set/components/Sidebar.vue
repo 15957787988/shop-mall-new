@@ -290,6 +290,7 @@ const estimatedPointsText = computed(() =>
 
 const canGenerate = computed(
   () =>
+    isLoggedIn.value &&
     !generating.value &&
     !aiWriting.value &&
     !uploading.value &&

@@ -177,7 +177,7 @@
           </div>
           <div class="replicate__form-footer">
             <div class="replicate__analyze-action">
-              <Button type="primary" :loading="submitting" :disabled="!canAnalyze" @click="analyze"
+              <Button type="primary" :loading="submitting" :disabled="!isLoggedIn || !canAnalyze" @click="analyze"
                 ><ThunderboltOutlined />{{
                   submitting ? '正在准备复刻' : `一键复刻（${pointsText}）`
                 }}</Button
@@ -192,7 +192,7 @@
             <p v-if="submitting" role="status">
               正在保存任务，后台会继续反推和生成，可以离开页面。
             </p>
-            <p v-if="error" class="replicate__error" role="alert">{{ error }}</p>
+            <p v-if="isLoggedIn && error" class="replicate__error" role="alert">{{ error }}</p>
           </div>
         </section>
         <main class="studio__results replicate__results scroll-area">

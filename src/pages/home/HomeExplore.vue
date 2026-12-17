@@ -34,13 +34,7 @@
         </div>
         <router-link to="/canvas/index">全部模板<ArrowRightOutlined /></router-link>
       </header>
-      <div v-if="!isLoggedIn" class="inspiration__state">
-        <PictureOutlined />
-        <h3>找到下一件作品的灵感</h3>
-        <p>登录后浏览精选模板，将喜欢的创意复制到你的画布。</p>
-        <Button type="primary" @click="openLogin()">登录，探索模板</Button>
-      </div>
-      <div v-else-if="loading && !templates.length" class="inspiration__state" aria-live="polite">
+      <div v-if="loading && !templates.length" class="inspiration__state" aria-live="polite">
         <Spin />
         <p>正在加载灵感…</p>
       </div>
@@ -183,7 +177,6 @@ function poster(item: InspirationTemplate) {
   return !isVideoUrl(item.previewUrl) ? item.previewUrl || '' : ''
 }
 async function load() {
-  if (!isLoggedIn.value) return
   const token = ++version
   templates.value = []
   loading.value = true
@@ -224,7 +217,7 @@ watch([isLoggedIn, () => userInfo.value?.id], () => {
   detail.value = undefined
   loading.value = false
   error.value = ''
-  if (isLoggedIn.value) load()
+  void load()
 })
 onMounted(() => {
   void load()

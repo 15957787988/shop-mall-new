@@ -4,7 +4,7 @@
       <h2>{{ title || '服装组图记录' }}</h2>
 
     </header>
-    <Alert v-if="error" type="warning" show-icon :message="error" class="fashion-results__alert">
+    <Alert v-if="isLoggedIn && error" type="warning" show-icon :message="error" class="fashion-results__alert">
       <template #action
         ><Button size="small" :loading="loading" @click="load(1)">重试</Button></template
       >

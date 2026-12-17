@@ -2,28 +2,28 @@
   <section class="creation-section fashion-model">
     <h3 class="fashion-model__heading">模特形象<small>{{ batch ? '整批商品共用' : '整套共用同一模特' }}</small></h3>
     <div class="fashion-model__sources" role="group" aria-label="模特来源">
-      <Button class="fashion-model__source" :class="{ 'is-active': source === 'ai' }" :aria-pressed="source === 'ai'" :disabled="disabled || busy || !!request" @click="source = 'ai'">
+      <Button class="fashion-model__source" :class="{ 'is-active': source === 'ai' }" :aria-pressed="source === 'ai'" :disabled="!isLoggedIn || disabled || busy || !!request" @click="source = 'ai'">
         <ThunderboltOutlined /><span>AI 生成</span>
       </Button>
-      <Button class="fashion-model__source" :class="{ 'is-active': source === 'upload' }" :aria-pressed="source === 'upload'" :disabled="disabled || busy || !!request" @click="source = 'upload'">
+      <Button class="fashion-model__source" :class="{ 'is-active': source === 'upload' }" :aria-pressed="source === 'upload'" :disabled="!isLoggedIn || disabled || busy || !!request" @click="source = 'upload'">
         <UploadOutlined /><span>自行上传</span>
       </Button>
     </div>
     <template v-if="source === 'ai'">
       <div class="fashion-model__settings">
         <div class="fashion-model__fields">
-          <Select v-for="field in fields" :key="field.key" v-model:value="attributes[field.key]" :aria-label="field.label" :options="field.options.map(value => ({ label: value, value }))" :disabled="disabled || busy || !!request" />
+          <Select v-for="field in fields" :key="field.key" v-model:value="attributes[field.key]" :aria-label="field.label" :options="field.options.map(value => ({ label: value, value }))" :disabled="!isLoggedIn || disabled || busy || !!request" />
         </div>
-        <Input.TextArea v-model:value="details" :rows="2" :maxlength="300" :disabled="disabled || busy || !!request" aria-label="模特形象补充细节" placeholder="补充细节（选填）：如发型、妆容偏好等" />
+        <Input.TextArea v-model:value="details" :rows="2" :maxlength="300" :disabled="!isLoggedIn || disabled || busy || !!request" aria-label="模特形象补充细节" placeholder="补充细节（选填）：如发型、妆容偏好等" />
       </div>
       <div class="fashion-model__generation">
-        <label>模型<Select v-model:value="modelId" :options="modelOptions" :loading="modelsLoading" :disabled="disabled || busy || !!request" placeholder="请选择模型" /></label>
-        <label v-if="resolutionOptions.length">分辨率<Select v-model:value="resolution" :options="resolutionOptions" :disabled="disabled || busy || !!request" /></label>
+        <label>模型<Select v-model:value="modelId" :options="modelOptions" :loading="modelsLoading" :disabled="!isLoggedIn || disabled || busy || !!request" placeholder="请选择模型" /></label>
+        <label v-if="resolutionOptions.length">分辨率<Select v-model:value="resolution" :options="resolutionOptions" :disabled="!isLoggedIn || disabled || busy || !!request" /></label>
       </div>
-      <Button block :loading="busy" :disabled="disabled || (!taskId && !request && (!model || model.disabled || points == null))" @click="generate">
+      <Button block :loading="busy" :disabled="!isLoggedIn || disabled || (!taskId && !request && (!model || model.disabled || points == null))" @click="generate">
         {{ taskId ? '继续查询模特形象' : request ? '核对模特生成请求' : urls.length ? '重新生成模特形象' : '生成模特形象' }}（{{ formatModelPoints(request ? requestPoints : points) }}）
       </Button>
-      <p v-if="error" class="creation-error" role="alert">{{ error }}</p>
+      <p v-if="isLoggedIn && error" class="creation-error" role="alert">{{ error }}</p>
       <div v-if="urls.length" class="fashion-model__preview"><img :src="urls[0]" alt="基准模特图" /><span>基准模特图</span></div>
     </template>
     <template v-else>
@@ -43,7 +43,7 @@ import { modelQuote, useModelPoints } from '@/composables/useModelPoints'
 import { useAuth } from '@/composables/useAuth'
 const props = defineProps<{ urls: string[]; models?: CommonAiModelItem[]; modelsLoading?: boolean; disabled?: boolean; batch?: boolean }>()
 const emit = defineEmits<{ 'update:urls': [urls: string[]]; busy: [busy: boolean] }>()
-const { isLoggedIn, openLogin, userInfo } = useAuth()
+const { isLoggedIn, openLogin, userInfo, sessionVersion } = useAuth()
 const source = ref<'ai' | 'upload'>('ai')
 const modelId = ref<number>()
 const resolution = ref('')
@@ -112,7 +112,7 @@ async function generate() {
   }
 }
 watch(source, () => { emit('update:urls', []); error.value = '' })
-watch(() => userInfo.value?.id, () => { version++; clearTimeout(timer); request.value = undefined; taskId.value = undefined; finish() })
+watch([isLoggedIn, sessionVersion, () => userInfo.value?.id], () => { version++; clearTimeout(timer); request.value = undefined; taskId.value = undefined; finish() })
 onBeforeUnmount(() => { version++; clearTimeout(timer); emit('busy', false) })
 </script>
 <style scoped lang="scss">

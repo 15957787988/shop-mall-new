@@ -168,6 +168,7 @@
 </template>
 
 <script setup lang="ts">
+import { useAuth } from '@/composables/useAuth'
 import { computed, ref, watch } from 'vue'
 import ReferenceVideoPreview from '@/components/studio/ReferenceVideoPreview.vue'
 import { CloseOutlined, PlusOutlined, SoundOutlined } from '@ant-design/icons-vue'
@@ -214,6 +215,7 @@ const emit = defineEmits<{
 }>()
 
 const { addToast } = useToast()
+const { isLoggedIn, openLogin } = useAuth()
 const fileList = ref<UploadFile[]>([])
 const activeUploads = ref(0)
 const uploading = computed(() => activeUploads.value > 0)
@@ -230,15 +232,18 @@ const libraryKinds = computed<LibraryAsset['kind'][]>(() => {
   )
 })
 function openSources() {
+  if (!isLoggedIn.value) { openLogin(); return }
   if (props.disabled || uploading.value || fileList.value.length >= props.limit) return
   if (!libraryKinds.value.length) selectLocal()
   else sourceOpen.value = true
 }
 function selectLocal() {
+  if (!isLoggedIn.value) { openLogin(); return }
   document.querySelector<HTMLInputElement>(`#${inputId} input[type="file"]`)?.click()
 }
 const inputId = `media-upload-${Math.random().toString(36).slice(2)}`
 async function selectAssets(assets: LibraryAsset[]) {
+  if (!isLoggedIn.value) { openLogin(); return }
   if (props.disabled || uploading.value) return
   activeUploads.value += 1
   try {
@@ -339,6 +344,7 @@ function matchFileType(file: File): boolean {
 }
 
 const beforeUpload: UploadProps['beforeUpload'] = async (file, uploadFiles) => {
+  if (!isLoggedIn.value) { openLogin(); return Upload.LIST_IGNORE }
   if (props.beforeUploadHook) {
     const hookResult = await props.beforeUploadHook(file, uploadFiles)
     if (hookResult === false || hookResult === Upload.LIST_IGNORE) {

@@ -1,6 +1,7 @@
 <template>
   <div
     class="upload-box"
+    @click.capture="guardUpload"
     :style="{
       '--upload-width': width,
       '--upload-height': height,
@@ -12,6 +13,7 @@
       list-type="picture-card"
       :accept="accept"
       :disabled="disabled"
+      :open-file-dialog-on-click="isLoggedIn"
       :max-count="limit"
       :multiple="true"
       :before-upload="beforeUpload"
@@ -135,11 +137,18 @@ watch(
   { immediate: true, deep: true }
 )
 
+function guardUpload(event: MouseEvent) {
+  if (isLoggedIn.value) return
+  event.preventDefault()
+  event.stopPropagation()
+  openLogin()
+}
+
 const beforeUpload: UploadProps['beforeUpload'] = (file) => {
-  // if (props.requireLogin && !isLoggedIn.value) {
-  //   openLogin()
-  //   return Upload.LIST_IGNORE
-  // }
+  if (!isLoggedIn.value) {
+    openLogin()
+    return Upload.LIST_IGNORE
+  }
   if (!matchImageFileType(file, props.fileType)) {
     addToast('上传图片不符合所需的格式', 'error')
     return Upload.LIST_IGNORE
