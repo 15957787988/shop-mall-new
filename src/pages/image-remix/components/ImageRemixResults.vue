@@ -74,7 +74,7 @@
       width="1080px"
       centered
       destroy-on-close
-      wrap-class-name="studio-preview"
+      wrap-class-name="studio-preview image-remix-preview"
       @cancel="preview = undefined"
     >
       <div v-if="preview" class="studio-preview__body">

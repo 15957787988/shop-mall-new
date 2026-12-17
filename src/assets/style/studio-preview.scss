@@ -53,3 +53,44 @@
     .studio-preview__body > .studio-preview__prompt { width: 100%; flex: 1 1 0; }
   }
 }
+
+// 爆款图复刻固定为左侧成图、右侧信息，避免各处预览样式相互覆盖。
+.image-remix-preview.studio-preview .ant-modal {
+  .studio-preview__body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    height: min(780px, calc(100dvh - 48px));
+    overflow: hidden;
+  }
+  .studio-preview__stage {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--color-ink-primary);
+  }
+  .studio-preview__stage > img {
+    flex: 1 1 auto;
+    display: block;
+    width: 100%;
+    height: calc(100% - 58px);
+    min-height: 0;
+    object-fit: contain;
+  }
+  .studio-preview__prompt {
+    display: flex;
+    flex-direction: column;
+    width: 320px;
+    height: 100%;
+    overflow-y: auto;
+    background: var(--color-surface-0);
+  }
+  @media (max-width: 720px) {
+    .studio-preview__body {
+      grid-template-columns: 1fr;
+      grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
+    }
+    .studio-preview__prompt { width: 100%; }
+  }
+}
