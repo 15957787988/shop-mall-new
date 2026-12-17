@@ -86,3 +86,39 @@ button:focus-visible, a:focus-visible, summary:focus-visible {
   line-height: 1.85;
   nav a { display: inline-block; color: var(--color-workbench-blue); }
 }
+
+// 工作台表单控件允许收缩，长名称保留单行并显示省略号。
+.creation-form {
+  .creation-fields > label,
+  .ant-select,
+  .ant-select-selector,
+  .ant-select-selection-wrap {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .ant-select {
+    width: 100%;
+  }
+
+  .ant-select-single .ant-select-selection-item,
+  .ant-select-single .ant-select-selection-placeholder {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .ant-btn {
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+
+    > span:not(.anticon):not(.ant-btn-loading-icon) {
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+  }
+}

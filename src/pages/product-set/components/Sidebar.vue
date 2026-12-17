@@ -2,19 +2,21 @@
   <div class="saleor-sidebar">
     <div class="saleor-sidebar__scroll scroll-area">
       <section class="saleor-sidebar__section">
-        <h3 class="saleor-sidebar__section-title">
-          商品原图
-          <span class="saleor-sidebar__upload-note">支持 1-3 张图片，多角度效果更佳</span>
-          <Popover placement="bottomLeft" :overlay-inner-style="{ padding: 0 }">
-            <template #content>
-              <img
-                class="saleor-sidebar__upload-guide-img"
-                :src="uploadGuideImg"
-                alt="上传图片引导"
-              />
-            </template>
-            <QuestionCircleOutlined class="saleor-sidebar__hint-icon" role="button" tabindex="0" />
-          </Popover>
+        <h3 class="saleor-sidebar__section-title saleor-sidebar__upload-head">
+          <span class="saleor-sidebar__upload-label">
+            商品原图
+            <Popover placement="bottomLeft" :overlay-inner-style="{ padding: 0 }">
+              <template #content>
+                <img
+                  class="saleor-sidebar__upload-guide-img"
+                  :src="uploadGuideImg"
+                  alt="上传图片引导"
+                />
+              </template>
+              <QuestionCircleOutlined class="saleor-sidebar__hint-icon" role="button" tabindex="0" />
+            </Popover>
+          </span>
+          <span class="saleor-sidebar__upload-note">支持 1-3 张图片</span>
         </h3>
         <ImageUpload
           require-login
@@ -75,7 +77,7 @@
         </div>
         <Input.TextArea
           v-model:value="form.sellingPoints"
-          :rows="3"
+          class="saleor-sidebar__selling"
           placeholder="如产品名称、核心卖点、适用人群等信息"
         />
       </section>
@@ -225,12 +227,18 @@ const ratioSelectOptions = computed(() => {
 
 const resolutionSelectOptions = computed(() => resolutionOptionsFor(form.modelId))
 const isGptImageFlare = computed(() => getModelById(form.modelId)?.model === 'gpt-image-2.6-flare')
-const outputFormatOptions = ['png', 'jpeg', 'webp', 'svg', 'gif'].map(value => ({
+const outputFormatOptions = ['png', 'jpeg', 'webp', 'svg', 'gif'].map((value) => ({
   label: ['svg', 'gif'].includes(value) ? `${value}（仅文生图）` : value,
   value,
   disabled: ['svg', 'gif'].includes(value),
 }))
-watch(isGptImageFlare, enabled => { form.outputFormat = enabled ? 'png' : undefined }, { immediate: true })
+watch(
+  isGptImageFlare,
+  (enabled) => {
+    form.outputFormat = enabled ? 'png' : undefined
+  },
+  { immediate: true }
+)
 
 function applyModel(id: number, prevId = 0) {
   const next = switchModel(prevId, id, form)
@@ -282,7 +290,10 @@ const estimatedPointsText = computed(() =>
 
 const canGenerate = computed(
   () =>
-    !generating.value && !aiWriting.value && !uploading.value && !modelsLoading.value &&
+    !generating.value &&
+    !aiWriting.value &&
+    !uploading.value &&
+    !modelsLoading.value &&
     estimatedPoints.value != null &&
     !!getModelById(form.modelId) &&
     form.productImages.length <= 3 &&
@@ -375,6 +386,28 @@ function handleGenerate() {
     font-size: 13px;
     font-weight: 600;
     color: var(--color-ink-primary);
+  }
+
+  &__upload-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 14px;
+    font-weight: 650;
+  }
+
+  &__upload-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  &__hint-icon {
+    font-size: 13px;
+    color: var(--color-ink-muted);
+    cursor: pointer;
   }
 
   &__section-head {
@@ -491,8 +524,8 @@ function handleGenerate() {
   }
 
   &__upload-note {
-    margin-left: 4px;
-    font-size: 11px;
+    flex-shrink: 0;
+    font-size: 14px;
     font-weight: 400;
     color: var(--color-ink-muted);
   }
@@ -518,6 +551,11 @@ function handleGenerate() {
     border-radius: 8px;
     background: var(--color-surface-0);
     box-shadow: var(--shadow-soft);
+  }
+
+  :deep(textarea.saleor-sidebar__selling) {
+    height: 140px;
+    min-height: 140px;
   }
 
   :deep(.image-upload__empty),

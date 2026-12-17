@@ -9,7 +9,7 @@
         <fieldset :disabled="locked" :inert="locked ? '' : undefined">
           <section v-for="group in uploadGroups" :key="group.key" class="creation-section">
             <h3>
-              商品原图<small>支持 1–{{ group.max }} 张图片</small>
+              商品原图<small>支持 1-{{ group.max }} 张图片</small>
             </h3>
             <ImageUpload
               :key="`${group.key}-${uploadVersion}`"
@@ -21,6 +21,30 @@
               @upload-complete="references[group.key] = $event"
               @uploading-change="uploads[group.key] = $event"
             />
+          </section>
+          <section class="creation-section">
+            <div class="creation-fields">
+              <label>语言<Select v-model:value="language" :options="languageOptions" /></label>
+              <label
+                >模型<Select v-model:value="modelId" :options="modelOptions" :loading="modelsLoading"
+              /></label>
+              <label v-if="ratioOptions.length"
+                >图片比例<Select v-model:value="aspect" :options="ratioOptions" /></label
+              >
+              <label v-if="resolutionOptions.length"
+                >分辨率<Select v-model:value="resolution" :options="resolutionOptions"
+              /></label>
+              <label v-if="isGptImageFlare"
+                >输出格式<Select
+                  v-model:value="outputFormat"
+                  :options="outputFormatOptions"
+                  :disabled="locked"
+              /></label>
+            </div>
+            <p v-if="modelsError" class="creation-error">
+              {{ modelsError }} <button type="button" @click="loadModels">重试</button>
+            </p>
+            <p v-if="referenceError" class="creation-error">{{ referenceError }}</p>
           </section>
           <section class="creation-section">
             <div class="fashion-requirements-heading">
@@ -37,10 +61,6 @@
               :maxlength="1000"
               placeholder="选填，例如：风格方向、商品卖点、使用场景、展示细节等"
             />
-          </section>
-          <section class="creation-section">
-            <h3>语言</h3>
-            <Select v-model:value="language" :options="languageOptions" class="fashion-ratio" />
           </section>
           <section class="creation-section">
             <h3>生成类型</h3>
@@ -88,32 +108,6 @@
                 </div>
               </div>
             </div>
-          </section>
-          <section class="creation-section">
-            <h3>生成设置</h3>
-            <div class="creation-fields">
-              <label
-                >模型<Select v-model:value="modelId" :options="modelOptions" :loading="modelsLoading"
-              /></label>
-              <label v-if="resolutionOptions.length"
-                >分辨率<Select v-model:value="resolution" :options="resolutionOptions"
-              /></label>
-            </div>
-            <div class="creation-fields">
-              <label v-if="ratioOptions.length"
-                >图片比例<Select v-model:value="aspect" :options="ratioOptions" /></label
-              >
-              <label v-if="isGptImageFlare"
-                >输出格式<Select
-                  v-model:value="outputFormat"
-                  :options="outputFormatOptions"
-                  :disabled="locked"
-              /></label>
-            </div>
-            <p v-if="modelsError" class="creation-error">
-              {{ modelsError }} <button type="button" @click="loadModels">重试</button>
-            </p>
-            <p v-if="referenceError" class="creation-error">{{ referenceError }}</p>
           </section>
         </fieldset>
       </div>

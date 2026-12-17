@@ -19,7 +19,7 @@
     <CreationDemo v-else-if="!works.length && !error" :tool="toolCode" />
     <DetailPageResults
       v-else-if="toolCode === 'detail-page'"
-      :works="works"
+      :works="works" @changed="load(page)"
     />
     <div v-else class="results-gallery__grid">
       <article v-for="work in works" :key="work.id" class="result-tile">

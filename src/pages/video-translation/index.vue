@@ -176,6 +176,9 @@
                   @loadedmetadata="paintThumb"
                 />
                 <PlayCircleOutlined />
+              <span v-if="task.seconds" class="translation__duration"
+                >{{ Number(task.seconds).toFixed(1).replace(/\.0$/, '') }}s</span
+              >
               </button>
               <div v-else class="translation__progress" role="status">
                 <LoadingOutlined
@@ -184,9 +187,6 @@
                 <strong>{{ stateName(task.state) }}</strong>
                 <p>{{ task.error || '翻译正在后台处理，可稍后回来查看' }}</p>
               </div>
-              <span v-if="task.seconds" class="translation__duration"
-                >{{ Number(task.seconds).toFixed(1).replace(/\.0$/, '') }}s</span
-              >
               <footer class="translation__actions media-actions">
                 <Button
                   v-if="task.resultUrl"
@@ -802,7 +802,7 @@ onUnmounted(() => {
   overflow: hidden;
   min-width: 0;
   border-radius: 16px;
-  background: var(--color-media-backdrop);
+  background: transparent;
 }
 .translation__cover {
   display: grid;
@@ -840,9 +840,10 @@ onUnmounted(() => {
   font-size: 12px;
 }
 .translation__actions {
-  position: absolute;
-  right: 10px;
-  bottom: 10px;
+  position: static;
+  min-height: 44px;
+  padding: 4px 0;
+  background: transparent;
 }
 .translation__progress {
   height: 320px;

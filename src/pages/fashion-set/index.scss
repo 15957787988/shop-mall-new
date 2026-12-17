@@ -94,7 +94,8 @@
     font-weight: 650;
     margin: 0 0 10px;
     small {
-      font-size: 11px;
+      flex-shrink: 0;
+      font-size: 14px;
       font-weight: 400;
       color: var(--color-ink-muted);
     }

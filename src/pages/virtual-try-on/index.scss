@@ -125,6 +125,17 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+  &--settings {
+    gap: 14px 12px;
+    label {
+      margin-top: 0;
+      font-size: 13px;
+      color: var(--color-ink-primary);
+    }
+    :deep(.ant-select) {
+      width: 100%;
+    }
+  }
 }
 .creation-copy-heading {
   display: flex;

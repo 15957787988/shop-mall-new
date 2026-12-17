@@ -60,6 +60,49 @@
             <h3>图片比例</h3>
             <Select v-model:value="aspect" :options="ratioOptions" class="fashion-ratio" />
           </section>
+          <section class="creation-section">
+            <div class="creation-fields">
+              <label
+                >上架平台<Select
+                  v-model:value="platform"
+                  :options="platformOptions"
+                  :disabled="locked"
+              /></label>
+              <label
+                >站点<Select v-model:value="country" :options="countryOptions" :disabled="locked"
+              /></label>
+              <label
+                >语言<Select v-model:value="language" :options="languageOptions" :disabled="locked"
+              /></label>
+              <label
+                >模型<Select
+                  v-model:value="modelId"
+                  :options="modelOptions"
+                  :loading="modelsLoading"
+                  :disabled="locked"
+                  placeholder="请选择模型"
+              /></label>
+              <label v-if="!isFashion && ratioOptions.length"
+                >图片比例<Select v-model:value="aspect" :options="ratioOptions" :disabled="locked"
+              /></label>
+              <label v-if="resolutionOptions.length"
+                >分辨率<Select
+                  v-model:value="resolution"
+                  :options="resolutionOptions"
+                  :disabled="locked"
+              /></label>
+              <label v-if="isGptImageFlare"
+                >输出格式<Select
+                  v-model:value="outputFormat"
+                  :options="outputFormatOptions"
+                  :disabled="locked"
+              /></label>
+            </div>
+            <p v-if="modelsError" class="creation-error">
+              {{ modelsError }} <button type="button" @click="loadModels">重试</button>
+            </p>
+            <p v-if="referenceError" class="creation-error">{{ referenceError }}</p>
+          </section>
           <section v-if="!isFashion" class="creation-section">
             <h3 v-if="tool.code !== 'detail-page'">商品信息<small>建议填写真实卖点</small></h3>
             <label v-if="tool.code !== 'detail-page'"
@@ -124,64 +167,6 @@
               /></label>
             </div>
           </section>
-          <section v-if="!isFashionWear" class="creation-section">
-            <h3>{{ isFashion ? '补充要求' : '创作方向' }}</h3>
-            <div v-if="!isFashion" class="creation-fields">
-              <label
-                >{{ tool.code === 'detail-page' ? '上架平台 / 用途' : '用途'
-                }}<Select
-                  v-model:value="platform"
-                  :options="platformOptions"
-                  :disabled="locked" /></label
-              ><label
-                >文案语言<Select
-                  v-model:value="language"
-                  :options="languageOptions"
-                  :disabled="locked"
-              /></label>
-            </div>
-            <label
-              >补充要求<Input.TextArea
-                v-model:value="requirements"
-                :rows="3"
-                :maxlength="1000"
-                placeholder="选填，例如：风格方向、商品卖点、使用场景、展示细节等"
-            /></label>
-          </section>
-          <section class="creation-section">
-            <h3>{{ isFashionWear ? '穿戴生成设置' : '生成设置' }}</h3>
-            <div class="creation-fields">
-              <label
-                >模型<Select
-                  v-model:value="modelId"
-                  :options="modelOptions"
-                  :loading="modelsLoading"
-                  :disabled="locked"
-                  placeholder="请选择模型"
-              /></label>
-              <label v-if="resolutionOptions.length"
-                >分辨率<Select v-model:value="resolution" :options="resolutionOptions" :disabled="locked"
-              /></label>
-            </div>
-            <p v-if="modelsError" class="creation-error">
-              {{ modelsError }} <button type="button" @click="loadModels">重试</button>
-            </p>
-            <div class="creation-fields">
-              <label v-if="!isFashion && ratioOptions.length"
-                >比例<Select
-                  v-model:value="aspect"
-                  :options="ratioOptions"
-                  :disabled="locked" /></label
-              >
-              <label v-if="isGptImageFlare"
-                >输出格式<Select
-                  v-model:value="outputFormat"
-                  :options="outputFormatOptions"
-                  :disabled="locked"
-              /></label>
-            </div>
-            <p v-if="referenceError" class="creation-error">{{ referenceError }}</p>
-          </section>
         </fieldset>
       </div>
       <footer class="creation-form__footer">
@@ -189,13 +174,10 @@
           type="primary"
           size="large"
           block
-          :loading="submitting || planning"
-          :disabled="submitting || planning || (!pendingItems && !canSubmit)"
+          :disabled="submitting || (!pendingItems && !canSubmit)"
           @click="generate"
           ><ThunderboltOutlined />{{
-            planning
-              ? '正在分析商品与整理方案'
-              : pendingItems
+            pendingItems
               ? '核对并继续原请求'
               : isFashion
               ? `生成${tool.name}（${formatModelPoints(points)}）`
@@ -206,14 +188,21 @@
         ><small>每张图片独立结算；失败后按现有规则解冻。</small>
       </footer>
     </aside>
-    <main class="creation-results scroll-area">
+    <main ref="resultsPanel" class="creation-results scroll-area">
+      <Alert
+        v-if="submitting"
+        show-icon
+        type="info"
+        role="status"
+        :message="'正在提交详情页任务 · ' + pendingItems?.length + ' 张图片'"
+      />
       <DetailPageHistory :revision="revision" hide-heading />
     </main>
   </div>
 </template>
 
 <script setup lang="ts">
-import { platformOptions, languageOptions } from '@/constants/creation-options'
+import { countryOptions, platformOptions, languageOptions } from '@/constants/creation-options'
 import AiWriteButton from '@/components/AiWriteButton.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -228,12 +217,7 @@ import { useToast } from '@/composables/useToast'
 import { ApiError } from '@/types/api'
 import { aiWriteSellingPoints } from '@/service/api/shop-image-group'
 import { buildImagePrompts, imageTool } from '@/lib/creation/catalog'
-import {
-  planDetailPage,
-  submitCollection,
-  type CollectionItem,
-  type DetailPagePlanRequest,
-} from '@/pages/detail-page/api'
+import { submitCollection, type CollectionItem } from '@/pages/detail-page/api'
 import DetailPageHistory from './components/DetailPageHistory.vue'
 import type { FashionMode } from '@/pages/detail-page/api'
 
@@ -262,6 +246,7 @@ const { addToast } = useToast()
 const title = ref('')
 const sellingPoints = ref('')
 const requirements = ref('')
+const country = ref('中国')
 const platform = ref('amazon')
 const language = ref('中文')
 const references = reactive<Record<string, string[]>>({})
@@ -276,28 +261,21 @@ const aspect = ref('')
 const resolution = ref('')
 const outputFormat = ref('png')
 const isGptImageFlare = computed(() => currentModel.value?.model === 'gpt-image-2.6-flare')
-const outputFormatOptions = ['png', 'jpeg', 'webp', 'svg', 'gif'].map(value => ({
+const outputFormatOptions = ['png', 'jpeg', 'webp', 'svg', 'gif'].map((value) => ({
   label: ['svg', 'gif'].includes(value) ? `${value}（仅文生图）` : value,
   value,
   disabled: ['svg', 'gif'].includes(value),
 }))
 const submitting = ref(false)
-const planning = ref(false)
 const aiWriting = ref(false)
-const visualPlan = ref('')
-const plannedFingerprint = ref('')
 let disposed = false
 const submitError = ref('')
 const pendingItems = ref<CollectionItem[]>()
+const resultsPanel = ref<HTMLElement>()
 const revision = ref(0)
 const uploadVersion = ref(0)
 const locked = computed(
-  () =>
-    submitting.value ||
-    planning.value ||
-    aiWriting.value ||
-    modelBuilding.value ||
-    !!pendingItems.value
+  () => submitting.value || aiWriting.value || modelBuilding.value || !!pendingItems.value
 )
 const currentModel = computed(() => models.value.find((model) => model.id === modelId.value))
 const modelOptions = computed(() =>
@@ -370,6 +348,7 @@ watch(
     sellingPoints,
     requirements,
     platform,
+    country,
     language,
     references,
     selectedModules,
@@ -377,13 +356,11 @@ watch(
     fashionCounts,
   ],
   () => {
-    visualPlan.value = ''
-    plannedFingerprint.value = ''
     const prompts = buildImagePrompts(tool.value, {
       title: title.value,
       sellingPoints: sellingPoints.value,
       requirements: requirements.value,
-      platform: platform.value,
+      platform: platform.value + '，站点：' + country.value,
       language: language.value,
       references: promptReferences.value,
       selectedModules: selectedModules.value,
@@ -495,82 +472,15 @@ async function handleAiWrite() {
     aiWriting.value = false
   }
 }
-function detailPlanRequest(): DetailPagePlanRequest {
-  return {
-    imageUrls: [...images.value],
-    title: title.value,
-    sellingPoints: sellingPoints.value,
-    requirements: requirements.value,
-    platform: platform.value,
-    language: language.value,
-    modules: tool.value.modules
-      .filter((module) => selectedModules.value.includes(module.id))
-      .map((module) => module.id),
-  }
-}
-async function prepareDetailPlan(): Promise<boolean> {
-  if (!isLoggedIn.value) {
-    openLogin()
-    return false
-  }
-  if (locked.value || !canSubmit.value || tool.value.code !== 'detail-page') return false
-  const request = detailPlanRequest()
-  const fingerprint = JSON.stringify(request)
-  const owner = userInfo.value?.id
-  planning.value = true
-  submitError.value = ''
-  try {
-    const plan = await planDetailPage(request)
-    // 离开页面、切换账号或修改输入后，不使用旧方案继续提交生图。
-    if (
-      disposed ||
-      owner !== userInfo.value?.id ||
-      tool.value.code !== 'detail-page' ||
-      fingerprint !== JSON.stringify(detailPlanRequest())
-    )
-      return false
-    if (
-      !plan.visualPlan?.trim() ||
-      !Array.isArray(plan.outputs) ||
-      plan.outputs.length !== request.modules.length ||
-      plan.outputs.some(
-        (output, index) =>
-          output.id !== request.modules[index] ||
-          !output.label ||
-          !output.prompt?.trim() ||
-          output.prompt.length > 10000
-      )
-    ) {
-      throw new Error('详情页规划返回不完整，尚未提交图片生成，请重试整理方案')
-    }
-    outputs.value = plan.outputs.map((output) => ({ label: output.label, prompt: output.prompt }))
-    visualPlan.value = plan.visualPlan
-    plannedFingerprint.value = fingerprint
-    return true
-  } catch (e) {
-    if (!disposed && owner === userInfo.value?.id && tool.value.code === 'detail-page')
-      submitError.value = e instanceof Error ? e.message : '方案整理失败，尚未提交图片生成'
-    return false
-  } finally {
-    planning.value = false
-  }
-}
 async function generate() {
   if (!isLoggedIn.value) {
     openLogin()
     return
   }
-  if (submitting.value || planning.value || (!pendingItems.value && !canSubmit.value)) return
+  if (submitting.value || (!pendingItems.value && !canSubmit.value)) return
   const storageKey = pendingKey.value
   const owner = userInfo.value?.id
   const code = tool.value.code
-  if (
-    !pendingItems.value &&
-    code === 'detail-page' &&
-    plannedFingerprint.value !== JSON.stringify(detailPlanRequest())
-  ) {
-    if (!(await prepareDetailPlan())) return
-  }
   if (disposed || owner !== userInfo.value?.id || code !== tool.value.code) return
   if (!pendingItems.value) {
     const model = currentModel.value!
@@ -613,6 +523,7 @@ async function generate() {
     return
   }
   const items = pendingItems.value
+  resultsPanel.value?.scrollTo(0, 0)
   submitting.value = true
   submitError.value = ''
   try {

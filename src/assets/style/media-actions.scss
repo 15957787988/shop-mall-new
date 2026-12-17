@@ -134,3 +134,417 @@
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
   gap: var(--creation-item-gap);
 }
+
+// 单张作品统一使用图片下方的无底色图标操作栏。
+#app .media-action.media-action,
+.ant-modal .media-action.media-action {
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-ink-primary);
+
+  &:hover:not(:disabled) {
+    background: var(--color-surface-2);
+    color: var(--color-ink-primary);
+  }
+
+  &.media-action--danger,
+  &.media-action--danger:hover:not(:disabled) {
+    color: var(--color-danger);
+  }
+}
+
+#app .result-tile__actions.media-actions,
+#app .studio--gallery .studio__actions.media-actions,
+#app .film-task-info > footer.media-actions,
+#app .fashion-image__actions.media-actions,
+#app .asset-library__card-actions.media-actions,
+#app .image-card__actions.media-actions,
+#app .t8__gallery-hover.media-actions {
+  position: static;
+  inset: auto;
+  display: flex;
+  width: 100%;
+  min-height: 40px;
+  margin: 0;
+  padding: 4px 0;
+  background: transparent;
+  transform: none;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+#app .result-tile__info:has(> .media-actions:only-child),
+#app .film-task-info {
+  padding: 0 8px;
+}
+
+// 视频列表完整展示画面，操作使用独立底栏。
+#app .translation__cover video,
+#app .film-task .film-cover video,
+#app .t8__gallery-card video {
+  object-fit: contain;
+}
+#app .translation__task,
+#app .film-task,
+#app .studio--gallery.studio-video-results .studio__card,
+#app .t8__gallery-card {
+  background: var(--color-surface-0);
+}
+
+// 单个作品统一媒体高度和独立操作栏，避免局部样式重新覆盖布局。
+#app {
+  --single-result-media-height: 320px;
+
+  .result-tile__media,
+  .fashion-image__media,
+  .studio--gallery .studio__media,
+  .studio--gallery.studio-video-results .studio__media,
+  .film-task > .film-cover,
+  .film-task > .film-processing,
+  .translation__cover,
+  .translation__progress,
+  .t8__gallery-thumb {
+    height: var(--single-result-media-height);
+    min-height: var(--single-result-media-height);
+    max-height: var(--single-result-media-height);
+    aspect-ratio: auto;
+    flex: 0 0 auto;
+    overflow: hidden;
+  }
+
+  .result-tile__media > img,
+  .result-tile__media video,
+  .fashion-image__media > img,
+  .studio--gallery .studio__poster img,
+  .studio--gallery .studio__poster video,
+  .film-task .film-cover video,
+  .translation__cover video,
+  .t8__gallery-thumb video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    object-fit: contain;
+  }
+
+  .translation__task,
+  .result-tile,
+  .film-task,
+  .fashion-image,
+  .studio--gallery .studio__card {
+    overflow: hidden;
+    background: var(--color-surface-0);
+    border-radius: 16px;
+  }
+
+  .translation__actions.media-actions,
+  .result-tile__actions.media-actions,
+  .fashion-image__actions.media-actions,
+  .studio--gallery .studio__actions.media-actions,
+  .film-task-info > footer.media-actions {
+    position: static;
+    inset: auto;
+    box-sizing: border-box;
+    width: 100%;
+    height: 44px;
+    min-height: 44px;
+    margin: 0;
+    padding: 4px 8px;
+    background: var(--color-surface-0);
+    justify-content: flex-end;
+    transform: none;
+  }
+
+  .result-tile__info:has(> .media-actions:only-child),
+  .film-task-info {
+    padding: 0;
+  }
+}
+
+#app .t8__gallery-cover {
+  position: relative;
+  height: calc(var(--single-result-media-height) + 44px);
+  aspect-ratio: auto;
+  padding-bottom: 44px;
+  box-sizing: border-box;
+  background: var(--color-surface-0);
+}
+#app .t8__gallery-cover-img,
+#app .t8__gallery-cover-placeholder {
+  height: var(--single-result-media-height);
+  object-fit: contain;
+}
+#app .t8__gallery-hover.media-actions {
+  position: absolute;
+  inset: auto 0 0;
+  box-sizing: border-box;
+  height: 44px;
+  padding: 4px 8px;
+  background: var(--color-surface-0);
+}
+
+// 成套结果统一竖向缩略图网格，标签与操作浮在图片底部。
+#app .result-group__grid,
+#app .detail-batch__strip,
+#app .fashion-group__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 12px;
+  overflow: visible;
+}
+#app .result-group .image-card,
+#app .detail-batch .detail-card,
+#app .fashion-group .fashion-image {
+  position: relative;
+  min-width: 0;
+  height: 360px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 12px;
+}
+#app .result-group .image-card__wrap,
+#app .detail-batch .detail-card__media,
+#app .detail-batch .detail-original-collage,
+#app .fashion-group .fashion-image__media {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 360px;
+  min-height: 360px;
+  max-height: 360px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  aspect-ratio: auto;
+  cursor: pointer;
+}
+#app .result-group .image-card__wrap img,
+#app .detail-batch .detail-card img,
+#app .fashion-group .fashion-image__media img {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: cover;
+}
+#app .result-group .image-card__caption {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 6px 8px;
+  background: linear-gradient(transparent, rgba(0,0,0,.35));
+  color: white;
+}
+#app .result-group .image-card__tools,
+#app .detail-batch .detail-card__actions.media-actions,
+#app .fashion-group .fashion-image__actions.media-actions {
+  position: absolute;
+  inset: auto 8px 8px auto;
+  z-index: 3;
+  display: flex;
+  width: auto;
+  min-height: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}
+#app .result-group .image-card__label,
+#app .detail-batch .detail-card__label,
+#app .fashion-group .fashion-image__label {
+  max-width: calc(100% - 88px);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+// 套图操作在悬停或键盘聚焦时出现，触屏设备保持可操作。
+#app .result-group .image-card__tools,
+#app .detail-batch .detail-card__actions.media-actions,
+#app .fashion-group .fashion-image__actions.media-actions {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity .15s ease;
+}
+#app .result-group .image-card:hover .image-card__tools,
+#app .result-group .image-card:focus-within .image-card__tools,
+#app .detail-batch .detail-card:hover .detail-card__actions.media-actions,
+#app .detail-batch .detail-card:focus-within .detail-card__actions.media-actions,
+#app .fashion-group .fashion-image:hover .fashion-image__actions.media-actions,
+#app .fashion-group .fashion-image:focus-within .fashion-image__actions.media-actions {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+#app .result-group .image-card__tools .ant-btn,
+#app .detail-batch .detail-card__actions .media-action,
+#app .fashion-group .fashion-image__actions .media-action {
+  border: 0;
+  border-radius: 8px;
+  background: var(--color-surface-0);
+  &:hover:not(:disabled) {
+    background: var(--color-surface-2);
+  }
+}
+@media (hover: none) {
+  #app .result-group .image-card__tools,
+  #app .detail-batch .detail-card__actions.media-actions,
+  #app .fashion-group .fashion-image__actions.media-actions {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+}
+
+// 商品套图标签与操作保持独立间距，长标题不挤占按钮。
+#app .result-group .image-card__caption {
+  box-sizing: border-box;
+  min-height: 52px;
+  padding: 8px;
+}
+#app .result-group .image-card__label {
+  display: block;
+  min-width: 0;
+  max-width: calc(100% - 96px);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#app .result-group .image-card__tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+#app .result-group .image-card__tools .ant-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 36px;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  padding: 0;
+  margin: 0;
+  border-radius: 8px;
+}
+
+// 视频操作浮在封面上，悬停和键盘聚焦时显示。
+#app .translation__task,
+#app .film-task,
+#app .studio--gallery.studio-video-results .studio__card {
+  position: relative;
+}
+#app .translation__actions.media-actions,
+#app .film-task-info > footer.media-actions,
+#app .studio--gallery.studio-video-results .studio__actions.media-actions,
+#app .t8__gallery-hover.media-actions {
+  position: absolute;
+  inset: auto 8px 8px auto;
+  z-index: 3;
+  width: auto;
+  height: 36px;
+  min-height: 36px;
+  margin: 0;
+  padding: 0;
+  gap: 8px;
+  background: transparent;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity .15s ease;
+}
+#app .translation__task:is(:hover, :focus-within) .translation__actions,
+#app .film-task:is(:hover, :focus-within) .film-task-info > footer.media-actions,
+#app .studio--gallery.studio-video-results .studio__card:is(:hover, :focus-within) .studio__actions,
+#app .t8__gallery-card:is(:hover, :focus-within) .t8__gallery-hover {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+#app .translation__actions .media-action,
+#app .film-task-info > footer .media-action,
+#app .studio-video-results .studio__actions .media-action,
+#app .t8__gallery-hover .media-action {
+  background: var(--color-surface-0);
+  &:hover:not(:disabled) { background: var(--color-surface-2); }
+}
+#app .film-task-info { padding: 0; min-height: 0; border: 0; }
+#app .t8__gallery-cover {
+  height: var(--single-result-media-height);
+  padding-bottom: 0;
+}
+@media (hover: none) {
+  #app .translation__actions.media-actions,
+  #app .film-task-info > footer.media-actions,
+  #app .studio--gallery.studio-video-results .studio__actions.media-actions,
+  #app .t8__gallery-hover.media-actions {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+}
+
+// 单个图片作品沿用相同悬停操作，不再保留按钮底栏。
+#app .result-tile,
+#app .studio--gallery .studio__card,
+#app .asset-library__card,
+#app .image-card {
+  position: relative;
+}
+#app .result-tile .result-tile__actions.media-actions,
+#app .studio--gallery .studio__actions.media-actions,
+#app .asset-library__card-actions.media-actions,
+#app .image-card__actions.media-actions {
+  position: absolute;
+  inset: auto 8px 8px auto;
+  z-index: 3;
+  width: auto;
+  height: 36px;
+  min-height: 36px;
+  margin: 0;
+  padding: 0;
+  gap: 8px;
+  background: transparent;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+#app .result-tile:is(:hover, :focus-within) .result-tile__actions.media-actions,
+#app .studio--gallery .studio__card:is(:hover, :focus-within) .studio__actions.media-actions,
+#app .asset-library__card:is(:hover, :focus-within) .asset-library__card-actions.media-actions,
+#app .image-card:is(:hover, :focus-within) .image-card__actions.media-actions {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+#app .result-tile .result-tile__info:has(> .media-actions:only-child) {
+  height: 0;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+#app .result-tile__actions .media-action,
+#app .studio--gallery .studio__actions .media-action,
+#app .asset-library__card-actions .media-action,
+#app .image-card__actions .media-action {
+  background: var(--color-surface-0);
+  &:hover:not(:disabled) { background: var(--color-surface-2); }
+}
+@media (hover: none) {
+  #app .result-tile .result-tile__actions.media-actions,
+  #app .studio--gallery .studio__actions.media-actions,
+  #app .asset-library__card-actions.media-actions,
+  #app .image-card__actions.media-actions {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+}

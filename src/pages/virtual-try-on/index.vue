@@ -12,11 +12,7 @@
             :key="`${tool.code}-${group.key}`"
             class="creation-section"
           >
-            <h3>
-              {{ group.label
-              }}<small>{{ group.min ? '必填' : '可选' }} · 最多 {{ group.max }} 张</small>
-            </h3>
-            <p>{{ group.hint }}</p>
+            <h3>{{ group.label }}</h3>
             <Radio.Group
               v-if="isFashion && group.key === 'garment'"
               v-model:value="productMode"
@@ -33,25 +29,49 @@
               {{ modeConfig?.maxBatch }}
               张，每张原图作为独立商品或一套搭配；模特和生成设置整批共用。
             </p>
+            <p v-if="productMode === 'single'">上传 1 张商品原图，生成 1 张穿戴图。</p>
             <ImageUpload
               :key="`${tool.code}-${group.key}-${uploadVersion}-${productMode}`"
               :existing-urls="references[group.key] || []"
-              :max-count="productMode === 'batch' ? modeConfig?.maxBatch : group.max"
+              :max-count="productMode === 'batch' ? modeConfig?.maxBatch : 1"
               :file-size="modeConfig?.maxFileMb"
               :empty-desc="`JPG / PNG / WebP · 单张小于 ${modeConfig?.maxFileMb}MB`"
               preview
               drag
-              @upload-complete="references[group.key] = $event"
+              @upload-complete="references[group.key] = productMode === 'single' ? $event.slice(0, 1) : $event"
               @uploading-change="uploads[group.key] = $event"
             />
           </section>
-          <section v-if="isFashion" class="creation-section">
-            <p v-if="isFashionWear">
-              每套生成
-              {{ tool.defaults.length }} 张穿搭图：锁定人物与整套搭配，变化姿势、景别和场景。
+          <section class="creation-section">
+            <div class="creation-fields creation-fields--settings">
+              <label
+                >模型<Select
+                  v-model:value="modelId"
+                  :options="modelOptions"
+                  :loading="modelsLoading"
+                  :disabled="locked"
+                  placeholder="请选择模型"
+              /></label>
+              <label v-if="ratioOptions.length"
+                >图片比例<Select v-model:value="aspect" :options="ratioOptions" :disabled="locked"
+              /></label>
+              <label v-if="resolutionOptions.length"
+                >分辨率<Select
+                  v-model:value="resolution"
+                  :options="resolutionOptions"
+                  :disabled="locked"
+              /></label>
+              <label v-if="isGptImageFlare"
+                >输出格式<Select
+                  v-model:value="outputFormat"
+                  :options="outputFormatOptions"
+                  :disabled="locked"
+              /></label>
+            </div>
+            <p v-if="modelsError" class="creation-error">
+              {{ modelsError }} <button type="button" @click="loadModels">重试</button>
             </p>
-            <h3>图片比例</h3>
-            <Select v-model:value="aspect" :options="ratioOptions" class="fashion-ratio" />
+            <p v-if="referenceError" class="creation-error">{{ referenceError }}</p>
           </section>
           <FashionModelPanel
             v-if="isFashion && (tool.code === 'virtual-try-on' || fashionMode === 'wear')"
@@ -152,38 +172,11 @@
                 placeholder="选填，例如：风格方向、商品卖点、使用场景、展示细节等"
             /></label>
           </section>
-          <section class="creation-section">
-            <h3>{{ isFashionWear ? '穿戴生成设置' : '生成设置' }}</h3>
-            <div class="creation-fields">
-              <label
-                >模型<Select
-                  v-model:value="modelId"
-                  :options="modelOptions"
-                  :loading="modelsLoading"
-                  :disabled="locked"
-                  placeholder="请选择模型"
-              /></label>
-              <label v-if="resolutionOptions.length"
-                >分辨率<Select v-model:value="resolution" :options="resolutionOptions" :disabled="locked"
-              /></label>
-            </div>
-            <p v-if="modelsError" class="creation-error">
-              {{ modelsError }} <button type="button" @click="loadModels">重试</button>
-            </p>
-            <div class="creation-fields">
-              <label v-if="!isFashion && ratioOptions.length"
-                >比例<Select
-                  v-model:value="aspect"
-                  :options="ratioOptions"
-                  :disabled="locked" /></label
-              >
-              <label v-if="isGptImageFlare">输出格式<Select v-model:value="outputFormat" :options="outputFormatOptions" :disabled="locked" /></label>
-            </div>
-            <p v-if="referenceError" class="creation-error">{{ referenceError }}</p>
-          </section>
         </fieldset>
       </div>
       <footer class="creation-form__footer">
+        <small v-if="!references.person?.length">请先生成模特形象或上传基准模特图，再生成穿戴图。</small>
+        <small v-else>{{ productMode === 'batch' ? '每个商品生成 1 张，全部商品共用当前基准模特。' : '当前商品生成 1 张穿戴图。' }}</small>
         <Button
           type="primary"
           size="large"
@@ -255,8 +248,8 @@ const tool = computed(() => ({
   ...imageTool('virtual-try-on'),
   ...modeConfig.value,
   groups: modeConfig.value?.groups || [],
-  modules: modeConfig.value?.modules || [],
-  defaults: modeConfig.value?.defaults || [],
+  modules: (modeConfig.value?.modules || []).filter(module => module.id === 'outfit-main'),
+  defaults: ['outfit-main'],
   rule: '',
 }))
 const isFashion = computed(() => ['virtual-try-on', 'fashion-set'].includes(tool.value.code))
@@ -505,6 +498,22 @@ async function handleAiWrite() {
     aiWriting.value = false
   }
 }
+/** 整批固定棚拍规范，每款只替换商品，人物参考始终复用同一张图。 */
+function buildTryOnPrompt(): string {
+  return [
+    '任务：制作一张电商正面模特试穿图。',
+    '参考图1为本款唯一商品原图，只用于提取商品外观。参考图2为整批共用的基准模特图。',
+    '人物严格保持参考图2的五官、肤色、年龄、发型、体型及身体比例，不更换人物、不美化成另一张脸。商品图若有人物，不采用商品图人物身份。',
+    '只将参考图1中的目标服装替换到基准模特的对应身体部位，保留颜色、印花、领口、袖型、排扣、肩带、蕾丝、层数、长度比例与面料外观。连衣裙按原商品长度呈现，不改成短裙或长裙。',
+    '未被替换的基础衣物与鞋履沿用基准模特图，若与目标商品覆盖区域冲突则移除。不得把商品图背景、文字、包装、道具或旁置配饰加入画面。',
+    '统一使用浅灰白色无缝纯色摄影背景，无室内布景、家具、街景、植物、装饰物和文字。忽略基准模特图与商品图的原背景。',
+    '统一柔和中性棚拍光线，正面大面积柔光，曝光均匀、白平衡中性、衣物颜色准确，脚下仅保留轻微自然接触阴影，不出现戏剧光、暖黄色调或强烈明暗。',
+    '统一正面平视全身构图，相机正对模特、无俯仰和侧转。人物居中，完整保留头顶与鞋脚，头顶和脚下各留约5%的画面高度，人物全身约占画面高度90%。全批使用相同相机距离、比例、人物位置和留白。',
+    '统一自然正面站姿，肩胯朝向镜头，双臂自然垂放、与身体略留空隙，双手不遮挡服装，双腿自然站立，不走动、不坐姿、不摆拍、不拉裙摆。',
+    '整批必须复用参考图2的同一人物，保持背景、光线、构图、姿势及基础搭配一致，仅替换当前商品。输出单张完整照片，无拼图、无前后对比、无文字或水印。',
+    requirements.value.trim() ? '商品补充细节：' + requirements.value.trim() + '。补充要求只用于商品细节，不得改变上述人物、纯色背景、光线、正面站姿和构图规则。' : '',
+  ].filter(Boolean).join('\n')
+}
 function fashionPlanRequests() {
   return productReferences.value.map((product) => ({
     garmentUrls: [...(product.garment || [])],
@@ -540,6 +549,9 @@ async function prepareFashionPlans(): Promise<boolean> {
         fingerprint !== JSON.stringify(fashionPlanRequests())
       )
         return false
+      // 模特穿戴每款只交付一张主图，套图规划中的其他镜头不提交、不计费。
+      if (isFashionWear.value && Array.isArray(plan.outputs))
+        plan.outputs = plan.outputs.filter(output => output.id === 'outfit-main')
       if (
         !plan.visualPlan?.trim() ||
         !Array.isArray(plan.outputs) ||
@@ -574,7 +586,13 @@ async function generate() {
   const storageKey = pendingKey.value
   const owner = userInfo.value?.id
   const code = tool.value.code
-  if (!pendingItems.value && !(await prepareFashionPlans())) return
+  if (!pendingItems.value) {
+    // 固定试穿流程直接创建一张主图，不经过生活方式三镜头规划。
+    fashionPlans.value = productReferences.value.map(() => ({
+      visualPlan: '统一浅灰白棚拍正面试穿',
+      outputs: [{ id: 'outfit-main', label: '正面模特试穿图', prompt: buildTryOnPrompt() }],
+    }))
+  }
   if (
     disposed ||
     owner !== userInfo.value?.id ||

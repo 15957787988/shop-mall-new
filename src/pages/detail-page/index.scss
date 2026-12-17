@@ -126,6 +126,10 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
+:deep(textarea#creation-selling-points) {
+  height: 140px;
+  min-height: 140px;
+}
 .creation-copy-heading {
   display: flex;
   align-items: center;

@@ -19,12 +19,16 @@
           </span>
           <span class="detail-card__original">原图</span>
         </button>
-        <button v-for="work in group.works" :key="work.id" type="button" class="detail-card" :disabled="pending(work) || !work.picUrl" :aria-busy="pending(work)" @click="openPreview(group, work.picUrl)">
+        <div v-for="work in group.works" :key="work.id" class="detail-card"><button type="button" class="detail-card__media" :disabled="pending(work) || !work.picUrl" :aria-busy="pending(work)" @click="openPreview(group, work.picUrl)">
           <span v-if="pending(work)" class="detail-card__placeholder"><GenerationLoading /></span>
           <img v-else-if="work.picUrl" :src="work.picUrl" :alt="work.creationLabel || '详情页模块'" loading="lazy" />
           <span v-else class="detail-card__placeholder"><WarningOutlined />{{ work.status === 30 ? work.errorMessage || '生成失败' : '结果暂不可用' }}</span>
           <span class="detail-card__label">{{ work.creationLabel || '详情页模块' }}</span>
         </button>
+        <div v-if="!pending(work)" class="detail-card__actions media-actions">
+          <button class="media-action" title="下载" aria-label="下载图片" :disabled="!work.picUrl" @click="downloadSingle(work)"><DownloadOutlined /></button>
+          <button class="media-action media-action--danger" title="删除" aria-label="删除图片" @click="removeSingle(work)"><DeleteOutlined /></button>
+        </div></div>
       </div>
     </article>
     <Modal :open="!!longPreview" title="详情页长图预览" width="800px" @cancel="longPreview = undefined">
@@ -52,8 +56,8 @@
 import GenerationLoading from '@/components/ui/GenerationLoading.vue'
 import { computed, ref, watch } from 'vue'
 import { Button, Image, Modal } from 'ant-design-vue'
-import { DownloadOutlined, WarningOutlined } from '@ant-design/icons-vue'
-import { downloadStudioFile, studioFileName, type StudioWork } from '@/pages/detail-page/api'
+import { DeleteOutlined, DownloadOutlined, WarningOutlined } from '@ant-design/icons-vue'
+import { deleteStudioWork, downloadStudioFile, studioFileName, type StudioWork } from '@/pages/detail-page/api'
 import { useToast } from '@/composables/useToast'
 import { groupDetailWorks, type DetailWorkGroup } from '@/lib/creation/detail-results'
 import {
@@ -62,6 +66,19 @@ import {
   requestDetailLongImage,
 } from '@/lib/creation/detail-long-image'
 import StudioParams from '@/components/studio/StudioParams.vue'
+const emit = defineEmits<{ changed: [] }>()
+async function downloadSingle(work: StudioWork) {
+  if (work.picUrl) await downloadStudioFile(work.picUrl, studioFileName('image', work.id, work.picUrl))
+}
+async function removeSingle(work: StudioWork) {
+  Modal.confirm({
+    title: '删除这张图片？',
+    async onOk() {
+      await deleteStudioWork('image', work.id)
+      emit('changed')
+    },
+  })
+}
 const props = defineProps<{ works: StudioWork[] }>()
 const ImagePreviewGroup = Image.PreviewGroup
 const { addToast } = useToast()

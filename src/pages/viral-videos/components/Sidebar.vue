@@ -443,7 +443,9 @@ const ratioSelectOptions = RATIO_OPTIONS.map((r) => ({ label: r.label, value: r.
 }
 
 
-.t8__textarea {
+:deep(textarea.t8__textarea) {
+  height: 140px;
+  min-height: 140px;
   resize: none;
 }
 

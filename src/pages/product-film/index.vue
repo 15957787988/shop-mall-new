@@ -5,8 +5,11 @@
         <div class="film-editor-scroll creation-form__body scroll-area">
           <section class="film-section creation-section">
             <h2>
-              <span>上传商品图<span class="film-required">（必填）</span></span>
-              <span class="film-muted">支持 1-3 张图片，建议上传多张不同角度的白底图</span>
+              <span
+                >上传商品图
+                <!-- <span class="film-required">（必填）</span> -->
+              </span>
+              <span class="film-muted">支持 1-3 张图片</span>
             </h2>
             <ImageUpload
               preview
@@ -84,7 +87,12 @@
           </section>
           <section class="film-section creation-section">
             <header class="film-section-heading">
-              <h2><label for="film-facts">商品卖点 &amp; 要求<span class="film-required">（必填）</span></label></h2>
+              <h2>
+                <label for="film-facts"
+                  >商品卖点 &amp; 要求
+                  <!-- <span class="film-required">（必填）</span> -->
+                </label>
+              </h2>
               <AiWriteButton
                 :loading="analyzing"
                 :disabled="!images.length || busy || uploading"
@@ -101,10 +109,18 @@
               show-count
               :disabled="busy"
             />
-            <p class="film-muted">请填写商品名称及有依据的卖点或要求，核对 AI 帮写结果后再生成视频。</p>
+            <p class="film-muted">
+              请填写商品名称及有依据的卖点或要求，核对 AI 帮写结果后再生成视频。
+            </p>
           </section>
           <section class="film-section creation-section">
-            <h2><span>视频类型<span class="film-required">（必填）</span></span> <span class="film-muted">单选，生成1条视频</span></h2>
+            <h2>
+              <span
+                >视频类型
+                <!-- <span class="film-required">（必填）</span> -->
+              </span>
+              <span class="film-muted">单选，生成1条视频</span>
+            </h2>
             <Radio.Group
               v-model:value="selectedType"
               class="film-types"
@@ -149,45 +165,51 @@
             html-type="submit"
             size="large"
             block
-            :loading="submitting"
             :disabled="loading || busy || uploading || !!validationError"
             >生成视频（1条 · {{ pointsText }}）</Button
           >
           <span role="status">{{
-            submitting ? submitProgress : uploading ? '商品图正在上传，请稍候' : validationError || error || '后台自动规划脚本并生成视频，按模型实际返回结算'
+            uploading
+              ? '商品图正在上传，请稍候'
+              : validationError || error || '后台自动规划脚本并生成视频，按模型实际返回结算'
           }}</span>
         </footer>
       </form>
       <section class="film-results creation-results" aria-label="我的成片">
         <div
+          ref="resultsPanel"
           class="film-results-scroll scroll-area"
-          :class="{ 'film-results-scroll--examples': !tasks.length }"
+          :class="{ 'film-results-scroll--examples': !tasks.length && !submitting }"
         >
-          <div v-if="!tasks.length" class="film-examples" aria-label="商品视频示例">
+          <div v-if="!tasks.length && !submitting" class="film-examples" aria-label="商品视频示例">
             <div v-for="(url, index) in exampleVideos" :key="url" class="film-example">
-            <video
-              v-if="!failedExamples.has(url)"
-              :src="url"
-              :aria-label="`视频示例${index + 1}`"
-              tabindex="0"
-              muted
-              loop
-              playsinline
-              preload="metadata"
-              @error="failedExamples.add(url)"
-              @loadedmetadata="seekExample"
-              @pointerenter="playExample"
-              @pointerleave="pauseExample"
-              @focus="playExample"
-              @blur="pauseExample"
-            />
-            <div v-else class="film-example__error" role="status">
-              <span>示例暂时无法播放</span>
-              <button type="button" @click="failedExamples.delete(url)">重试</button>
-            </div>
+              <video
+                v-if="!failedExamples.has(url)"
+                :src="url"
+                :aria-label="`视频示例${index + 1}`"
+                tabindex="0"
+                muted
+                loop
+                playsinline
+                preload="metadata"
+                @error="failedExamples.add(url)"
+                @loadedmetadata="seekExample"
+                @pointerenter="playExample"
+                @pointerleave="pauseExample"
+                @focus="playExample"
+                @blur="pauseExample"
+              />
+              <div v-else class="film-example__error" role="status">
+                <span>示例暂时无法播放</span>
+                <button type="button" @click="failedExamples.delete(url)">重试</button>
+              </div>
             </div>
           </div>
           <div v-else class="film-task-list" aria-live="polite">
+            <article v-if="submitting" class="film-task" role="status">
+              <div class="film-cover">正在提交视频任务…</div>
+              <strong>{{ submittedTitle || '商品视频' }}</strong>
+            </article>
             <article v-for="task in tasks" :key="taskKey(task)" class="film-task">
               <button
                 v-if="task.status === 20 && task.videoUrl"
@@ -320,8 +342,12 @@ import { createFilm, deleteFilm, getConfig, listFilms, taskKey } from './api'
 import { aiWriteSellingPoints } from '@/service/api/shop-image-group'
 import type { FilmConfig, FilmTask, FilmRequest } from './api'
 let restoreReferrer: (() => void) | undefined
-onBeforeMount(() => { restoreReferrer = suppressMediaReferrer(document) })
-onUnmounted(() => { restoreReferrer?.() })
+onBeforeMount(() => {
+  restoreReferrer = suppressMediaReferrer(document)
+})
+onUnmounted(() => {
+  restoreReferrer?.()
+})
 const failedExamples = ref(new Set<string>())
 const exampleVideos = [
   'https://xiuxiu-pro-pre-new.meitudata.com/viral_video_storage/result/62fcdaafb7c65553830a7f3b514c8dce.mp4',
@@ -372,8 +398,9 @@ const uploading = ref(false)
 const analyzing = ref(false),
   submitting = ref(false),
   loading = ref(true),
-  action = ref(''),
-  submitProgress = ref('')
+  action = ref('')
+const submittedTitle = ref('')
+const resultsPanel = ref<HTMLElement>()
 const modelDescription = ref('')
 const modelImages = ref<string[]>([]),
   imageModels = ref<CommonAiModelItem[]>([]),
@@ -466,7 +493,11 @@ const pointsText = computed(() => {
   return formatModelPoints(points.value)
 })
 const referenceError = computed(() => {
-  const limit = Number(currentModel.value?.mediaLimits?.platformMaxImages ?? currentModel.value?.mediaLimits?.maxImages ?? 0)
+  const limit = Number(
+    currentModel.value?.mediaLimits?.platformMaxImages ??
+      currentModel.value?.mediaLimits?.maxImages ??
+      0
+  )
   if (images.value.length > 3) return '商品图最多上传3张'
   if (currentModel.value && images.value.length + modelImages.value.length > limit)
     return `当前模型最多支持${limit}张参考图（含模特），请减少图片或更换模型`
@@ -479,12 +510,25 @@ const validationError = computed(() => {
   if (referenceError.value) return referenceError.value
   if (!facts.value.trim()) return '请填写商品卖点与要求，或使用 AI 帮写'
   if (facts.value.length > 1500) return '商品卖点与要求不超过1500字'
-  if (!selectedType.value || !typeOptions.value.some(item => item.value === selectedType.value)) return '请选择视频类型'
-  if (!currentModel.value || currentModel.value.disabled || points.value == null) return '请选择已配置价格的可用视频模型'
-  if (!marketOptions.some(item => item.value === market.value) || !languageOptions.some(item => item.value === language.value)) return '请选择市场地区和语言'
-  if (!ratioOptions.value.some(item => item.value === ratio.value)) return '请选择当前模型支持的视频比例'
-  if (!resolutionOptions.value.some(item => item.value === resolution.value)) return '请选择当前模型支持的分辨率'
-  if (!Number.isInteger(duration.value) || duration.value < minDuration.value || duration.value > maxDuration.value) return '请选择当前模型支持的时长'
+  if (!selectedType.value || !typeOptions.value.some((item) => item.value === selectedType.value))
+    return '请选择视频类型'
+  if (!currentModel.value || currentModel.value.disabled || points.value == null)
+    return '请选择已配置价格的可用视频模型'
+  if (
+    !marketOptions.some((item) => item.value === market.value) ||
+    !languageOptions.some((item) => item.value === language.value)
+  )
+    return '请选择市场地区和语言'
+  if (!ratioOptions.value.some((item) => item.value === ratio.value))
+    return '请选择当前模型支持的视频比例'
+  if (!resolutionOptions.value.some((item) => item.value === resolution.value))
+    return '请选择当前模型支持的分辨率'
+  if (
+    !Number.isInteger(duration.value) ||
+    duration.value < minDuration.value ||
+    duration.value > maxDuration.value
+  )
+    return '请选择当前模型支持的时长'
   if (modelDescription.value.length > 500) return '模特形象描述不超过500字'
   return ''
 })
@@ -552,7 +596,8 @@ async function submit() {
   if (!lastSubmission.value || lastSubmission.value.payload !== payload)
     lastSubmission.value = { payload, key: crypto.randomUUID() }
   submitting.value = true
-  submitProgress.value = '正在创建任务…'
+  submittedTitle.value = body.title || ''
+  resultsPanel.value?.scrollTo(0, 0)
   error.value = ''
   try {
     const receipt = await createFilm({ ...body, submitKey: lastSubmission.value.key })
@@ -574,7 +619,6 @@ async function submit() {
     error.value = `${explain(e)}；重试将复用本次请求键，避免重复提交。`
   } finally {
     submitting.value = false
-    submitProgress.value = ''
     if (!disposed) {
       page.value = 1
       await refresh()
@@ -831,6 +875,10 @@ onBeforeUnmount(() => {
     font-weight: 650;
     margin: 0 0 10px;
   }
+}
+:deep(textarea#film-facts) {
+  height: 140px;
+  min-height: 140px;
 }
 .film-section-heading {
   display: flex;
