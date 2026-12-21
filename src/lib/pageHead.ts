@@ -1,7 +1,7 @@
 import { pageMetadata } from './sitePages'
 
 export function updatePageHead(path: string) {
-  const { title, description, canonical } = pageMetadata(path)
+  const { title, description, canonical, structuredData } = pageMetadata(path)
   document.title = title
   for (const [attribute, key, value] of [
     ['name', 'description', description],
@@ -21,6 +21,18 @@ export function updatePageHead(path: string) {
     if (!tag) {
       document.head.append(meta)
     }
+  }
+  const schema = document.head.querySelector('script[data-site-page]')
+  if (structuredData) {
+    const script = schema || document.createElement('script')
+    script.setAttribute('data-site-page', '')
+    script.setAttribute('type', 'application/ld+json')
+    script.textContent = structuredData
+    if (!schema) {
+      document.head.append(script)
+    }
+  } else {
+    schema?.remove()
   }
   const link = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')
   if (!canonical) {

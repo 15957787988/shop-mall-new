@@ -1,12 +1,13 @@
 import { createRouter, createWebHistory, RouteRecordRaw } from 'vue-router'
 import { updatePageHead } from '@/lib/pageHead'
-import { promptPath } from '@/lib/sitePages'
+import { promptPath, screenTextPath, translationGuidePath, translationPath } from '@/lib/sitePages'
 import { Modal } from 'ant-design-vue'
 
 const routes: RouteRecordRaw[] = [
   { path: promptPath, name: 'ProductPrompts', component: () => import('@/pages/product-prompts/index.vue') },
-  { path: '/video-translation', name: 'VideoTranslation', component: () => import('@/pages/video-translation/index.vue'), meta: { creationWorkspace: true } },
-  { path: '/video-local-lab', name: 'LocalVideoLab', component: () => import('@/pages/video-local-lab/index.vue'), meta: { creationWorkspace: true } },
+  { path: translationGuidePath, name: 'VideoTranslationGuide', component: () => import('@/pages/video-translation-guide/index.vue') },
+  { path: translationPath, name: 'VideoTranslation', component: () => import('@/pages/video-translation/index.vue'), meta: { creationWorkspace: true } },
+  { path: screenTextPath, name: 'LocalVideoLab', component: () => import('@/pages/video-local-lab/index.vue'), meta: { creationWorkspace: true } },
   { path: '/product-film', name: 'ProductFilm', component: () => import('@/pages/product-film/index.vue'), meta: { creationWorkspace: true } },
   { path: '/media-parser', name: 'MediaParser', component: () => import('@/pages/media-parser/index.vue') },
   { path: '/audio', name: 'Audio', component: () => import('@/pages/audio/index.vue') },

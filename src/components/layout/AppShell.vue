@@ -13,6 +13,7 @@
       />
 
       <main
+        ref="content"
         :class="[
           'app-shell__content',
           {
@@ -63,7 +64,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, defineAsyncComponent } from 'vue'
+import { ref, computed, defineAsyncComponent, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import TopBar from '@/components/layout/TopBar.vue'
 import SiteFooter from '@/components/layout/SiteFooter.vue'
@@ -87,6 +88,16 @@ withDefaults(
 useLiveMemberInfo()
 
 const route = useRoute()
+const content = ref<HTMLElement>()
+// 翻译工具和指南共用滚动容器，切换时从新页面顶部开始。
+watch(
+  () => route.name,
+  (name) => {
+    if (name === 'VideoTranslation' || name === 'LocalVideoLab' || name === 'VideoTranslationGuide') {
+      content.value?.scrollTo(0, 0)
+    }
+  }
+)
 const hideFooterOnToolPage = computed(
   () => !!route.meta.creationWorkspace || route.path.startsWith('/tools/')
 )

@@ -137,3 +137,9 @@
     margin: 8px 0;
   }
 }
+
+@media (max-width: 960px) {
+  .translation__results--guest {
+    order: -1;
+  }
+}

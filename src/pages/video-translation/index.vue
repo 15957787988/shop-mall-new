@@ -32,7 +32,7 @@
               :is-show-tip="false"
               drag
               :limit="1"
-              :file-size="50"
+              :file-size="voiceLimits.maxMB"
               :file-type="['mp4']"
               accept="video/mp4,.mp4"
               :disabled="uploading || submitting || !!pending"
@@ -43,7 +43,7 @@
               <div class="translation__upload">
                 <span class="translation__plus"><PlusOutlined /></span>
                 <strong>{{ uploading ? '正在上传视频…' : '点击上传或拖拽视频' }}</strong>
-                <small>MP4 · 不超过 50MB、10 分钟 · 需有清晰人声</small>
+                <small>MP4 · 小于 {{ voiceLimits.maxMB }} MB · 不超过 {{ voiceLimits.maxSeconds / 60 }} 分钟</small>
               </div>
             </UploadFile>
             <p v-if="mediaError" class="translation__error" role="alert">{{ mediaError }}</p>
@@ -123,7 +123,7 @@
               !isLoggedIn || !config?.ready ||
               uploading ||
               (!pending &&
-                (!videoUrl || seconds <= 0 || seconds > 600 || sourceLanguage === targetLanguage))
+                (!videoUrl || seconds <= 0 || seconds > voiceLimits.maxSeconds || sourceLanguage === targetLanguage))
             "
             >{{ pending ? '核对并继续原请求' : '开始翻译' }}<template v-if="!pending && estimatedPoints !== undefined">（{{ estimatedPoints }} 积分）</template></Button
           >
@@ -132,10 +132,14 @@
           >
         </footer>
       </form>
-      <section class="translation__results" aria-label="视频翻译结果">
+      <section
+        class="translation__results"
+        :class="{ 'translation__results--guest': !isLoggedIn }"
+        aria-label="视频翻译结果"
+      >
         <div v-if="!tasks.length" class="translation__intro">
-          <h1>AI 视频翻译</h1>
-          <p>上传视频，AI 一键将视频字幕、配音替换为目标语言。</p>
+          <h1>{{ publicPages[translationPath].heading }}</h1>
+          <p>{{ publicPages[translationPath].description }}</p>
           <div class="translation__examples">
             <article v-for="item in examples" :key="item.code">
               <video
@@ -150,6 +154,7 @@
               <strong>{{ item.name }}</strong>
             </article>
           </div>
+          <TranslationGuide :path="translationPath" />
         </div>
         <template v-else>
           <div class="translation__grid">
@@ -244,6 +249,9 @@
   </PageContainer>
 </template>
 <script setup lang="ts">
+import { estimateMilliPoints, voiceExamples as examples, voiceLanguages, voiceLimits } from '@/lib/translationMedia'
+import { publicPages, translationPath } from '@/lib/sitePages'
+import TranslationGuide from '@/components/tools/TranslationGuide.vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { Button, Select, Modal, Popconfirm } from 'ant-design-vue'
 import {
@@ -326,26 +334,7 @@ watch(
     page.value = Math.min(page.value, Math.max(1, Math.ceil(count / 15)))
   }
 )
-const languages = computed(
-  () =>
-    config.value?.languages || {
-      zh: '中文',
-      en: '英语',
-      ja: '日语',
-      ko: '韩语',
-      de: '德语',
-      fr: '法语',
-      ru: '俄语',
-      es: '西班牙语',
-      pt: '葡萄牙语',
-      it: '意大利语',
-      id: '印尼语',
-      vi: '越南语',
-      th: '泰语',
-      ar: '阿拉伯语',
-      tr: '土耳其语',
-    }
-)
+const languages = computed(() => config.value?.languages || voiceLanguages)
 const targetLanguageOptions = computed(() =>
   Object.entries(languages.value).map(([value, label]) => ({
     value,
@@ -353,18 +342,6 @@ const targetLanguageOptions = computed(() =>
     disabled: value === sourceLanguage.value,
   }))
 )
-const examples = [
-  {
-    code: 'ZH',
-    name: '中文',
-    url: 'https://shortvideo-1308198648.cos.ap-guangzhou.myqcloud.com/video-translation/source/1797000961398_565af475af9d47109d4221f8f4f6bf72.mp4',
-  },
-  {
-    code: 'EN',
-    name: '英语',
-    url: 'https://shortvideo-1308198648.cos.ap-guangzhou.myqcloud.com/video-translation/results/4cc9131ddf3a47c0939e97d292350583.mp4',
-  },
-]
 function pauseOtherExamples(event: Event) {
   const current = event.target as HTMLVideoElement
   current
@@ -377,7 +354,7 @@ function pauseOtherExamples(event: Event) {
 const balance = ref<TranslationBalance>()
 const estimatedPoints = computed(() => {
   const price = Number(config.value?.pointsPerSecond)
-  if (price > 0 && seconds.value > 0) return Math.ceil(price * seconds.value * 1000 - 1e-9) / 1000
+  if (price > 0 && seconds.value > 0) return estimateMilliPoints(seconds.value, price) / 1000
 })
 const estimate = computed(() => {
   if (!config.value?.ready) return '服务启用后显示预估积分'
@@ -391,11 +368,11 @@ watch(sourceLanguage, (value) => {
 })
 let disposed = false,
   loading = false,
-  timer: ReturnType<typeof setTimeout> | undefined
+  timer: number | undefined
 const storageKey = () => `video-translation:pending:${userInfo.value?.id}`
 function validateSourceFile(file: File) {
-  if (!/\.mp4$/i.test(file.name) || file.size > 50 * 1024 * 1024 || !file.size) {
-    mediaError.value = '请选择50MB以内的MP4视频'
+  if (!/\.mp4$/i.test(file.name) || file.size >= voiceLimits.maxMB * 1024 ** 2 || !file.size) {
+    mediaError.value = `请选择小于 ${voiceLimits.maxMB} MB 的 MP4 视频`
     return false
   }
   return true
@@ -416,7 +393,7 @@ function clearVideo() {
 function readDuration(event: Event) {
   const duration = (event.target as HTMLVideoElement).duration
   seconds.value = Number.isFinite(duration) ? duration : 0
-  mediaError.value = duration > 600 ? '视频时长不能超过10分钟' : ''
+  mediaError.value = duration > voiceLimits.maxSeconds ? `视频时长不能超过${voiceLimits.maxSeconds / 60}分钟` : ''
 }
 async function refresh() {
   if (disposed || loading || !isLoggedIn.value) return
@@ -445,12 +422,12 @@ async function tick() {
   await refresh()
   if (!disposed && isLoggedIn.value && session === sessionVersion.value) {
     clearTimeout(timer)
-    timer = setTimeout(tick, 8000)
+    timer = window.setTimeout(tick, 8000)
   }
 }
 async function submit() {
   if (submitting.value || uploading.value) return
-  if (!pending.value && (!config.value?.ready || !videoUrl.value || seconds.value <= 0 || seconds.value > 600 || sourceLanguage.value === targetLanguage.value)) return
+  if (!pending.value && (!config.value?.ready || !videoUrl.value || seconds.value <= 0 || seconds.value > voiceLimits.maxSeconds || sourceLanguage.value === targetLanguage.value)) return
   if (!isLoggedIn.value) {
     openLogin()
     return
@@ -635,8 +612,10 @@ onUnmounted(() => {
     margin: 12px 0;
   }
   > p {
+    max-width: 38em;
+    line-height: 1.75;
     color: var(--color-ink-secondary);
-    margin: 8px 0 28px;
+    margin: 8px 0 20px;
   }
 }
 .translation__intro-icon {

@@ -1,5 +1,19 @@
 import type { Plugin } from 'vite'
-import { pageMetadata, promptPath, publicPages, siteOrigin } from '../src/lib/sitePages'
+import {
+  pageMetadata,
+  promptPath,
+  publicPages,
+  siteOrigin,
+  translationGuideLinks,
+  translationGuidePath,
+} from '../src/lib/sitePages'
+import {
+  choices,
+  comparisons,
+  costExample,
+  sampleNote,
+  toolComparison,
+} from '../src/pages/video-translation-guide/content'
 import { example, productPrompts } from '../src/pages/product-prompts/templates'
 
 const paths = Object.keys(publicPages)
@@ -12,8 +26,66 @@ function escapeHtml(value: string) {
     .replace(/"/g, '&quot;')
 }
 
+function renderTranslationGuide() {
+  const headers = toolComparison.paths.map(
+    (path) =>
+      `<th scope="col"><a href="${path}">${escapeHtml(
+        publicPages[path].heading || publicPages[path].title
+      )}</a></th>`
+  )
+  const rows = toolComparison.rows.map(
+    ({ label, voice, screen }) =>
+      `<tr><th scope="row">${escapeHtml(label)}</th><td>${escapeHtml(voice)}</td><td>${escapeHtml(
+        screen
+      )}</td></tr>`
+  )
+  const table = `<h2 id="comparison">${escapeHtml(
+    toolComparison.heading
+  )}</h2><table aria-labelledby="comparison"><thead><tr><th scope="col">项目</th>${headers.join(
+    ''
+  )}</tr></thead><tbody>${rows.join('')}</tbody></table>`
+  const modes = choices.map(
+    ({ goal, setting, path }) =>
+      `<h2>${escapeHtml(goal)}</h2><p>${escapeHtml(setting)} <a href="${path}">${escapeHtml(
+        publicPages[path].heading || publicPages[path].title
+      )}</a></p>`
+  )
+  const cases = comparisons.map(({ heading, detail, videos, checks }) => {
+    const clips = videos.map(
+      (video) =>
+        `<a href="${escapeHtml(video.url)}#t=${checks[0].seconds}">${escapeHtml(video.name)}</a>`
+    )
+    const notes = checks.map(({ seconds, text }) => `<p>${seconds} 秒 · ${escapeHtml(text)}</p>`)
+    return `<h2>${escapeHtml(heading)}</h2><p>${escapeHtml(detail)}</p>${clips.join(
+      ' · '
+    )}${notes.join('')}`
+  })
+  return (
+    modes.join('') +
+    table +
+    cases.join('') +
+    `<p>${escapeHtml(sampleNote)}</p><h2 id="billing">${escapeHtml(
+      costExample.heading
+    )}</h2><p>${escapeHtml(costExample.text)}</p>`
+  )
+}
+
 function renderPage(html: string, path: string) {
-  const { title, canonical, description } = pageMetadata(path)
+  const { title, canonical, description, structuredData } = pageMetadata(path)
+  const page = publicPages[path]
+  const guide =
+    path === translationGuidePath
+      ? renderTranslationGuide()
+      : (page.guide || [])
+          .map(
+            ({ question, answer }) => `<h2>${escapeHtml(question)}</h2><p>${escapeHtml(answer)}</p>`
+          )
+          .join('')
+  const guideLinks = page.guide
+    ? `<p>${translationGuideLinks
+        .map(({ href, label }) => `<a href="${href}">${escapeHtml(label)}</a>`)
+        .join(' · ')}</p>`
+    : ''
   const examples =
     path === promptPath
       ? productPrompts(example)
@@ -30,6 +102,9 @@ function renderPage(html: string, path: string) {
     `<meta name="description" content="${escapeHtml(description)}">`,
     `<meta property="og:title" content="${escapeHtml(title)}">`,
     `<meta property="og:description" content="${escapeHtml(description)}">`,
+    structuredData
+      ? `<script type="application/ld+json" data-site-page>${structuredData}</script>`
+      : '',
     path === '/'
       ? ''
       : `<link rel="canonical" href="${canonical}"><meta property="og:url" content="${canonical}">`,
@@ -39,8 +114,10 @@ function renderPage(html: string, path: string) {
     .replace(
       '<div id="app"></div>',
       `<div id="app"><main class="site-intro"><h1>${escapeHtml(
-        publicPages[path].title
-      )}</h1><p>${escapeHtml(description)}</p>${examples}<nav>${links}</nav></main></div>`
+        page.heading || page.title
+      )}</h1><p>${escapeHtml(
+        description
+      )}</p>${guideLinks}${guide}${examples}<nav>${links}</nav></main></div>`
     )
 }
 
@@ -62,7 +139,7 @@ export function sitePages(): Plugin {
         if (path === '/') {
           index.source = source
         } else {
-          const fileName = path === promptPath ? 'product-prompts/index.html' : `_pages${path}.html`
+          const fileName = path.endsWith('/') ? path.slice(1) + 'index.html' : `_pages${path}.html`
           this.emitFile({ type: 'asset', fileName, source })
         }
       }

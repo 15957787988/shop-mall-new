@@ -91,6 +91,7 @@
   </section>
 </template>
 <script setup lang="ts">
+import { screenExamples, voiceExamples } from '@/lib/translationMedia'
 import { imageAssetUrl } from '@/lib/image-assets'
 import { computed, ref, type Component } from 'vue'
 import {
@@ -129,19 +130,15 @@ function coverUrl(tool: { code: string; cover: string }) {
       (tool.cover.startsWith('/') ? tool.cover : `/images/design-preview/${tool.cover}.jpg`)
   )
 }
-const translationSource =
-  'https://shortvideo-1308198648.cos.ap-guangzhou.myqcloud.com/video-translation/source/1797000961398_565af475af9d47109d4221f8f4f6bf72.mp4'
-const translationResult =
-  'https://shortvideo-1308198648.cos.ap-guangzhou.myqcloud.com/video-translation/results/4cc9131ddf3a47c0939e97d292350583.mp4'
 const translationPreviews: Record<string, { source: string; result: string; label: string }> = {
   'video-translation': {
-    source: translationSource,
-    result: translationResult,
+    source: voiceExamples[0].url,
+    result: voiceExamples[1].url,
     label: '英语翻译',
   },
   'video-local-lab': {
-    source: 'https://shortvideo-1308198648.cos.ap-guangzhou.myqcloud.com/uploads/1797603260316_146c32366a304ea9a9845ab7103af1e2.mp4',
-    result: 'https://shortvideo-1308198648.cos.ap-guangzhou.myqcloud.com/uploads/1797756284622_d49bf56b243c4b18b950c979d6fbd742.mp4',
+    source: screenExamples[0].url,
+    result: screenExamples[1].url,
     label: '韩语翻译',
   },
 }
@@ -152,11 +149,7 @@ function showVideoCover(event: Event) {
 const filters = ['全部', '图片', '视频']
 const filter = ref('全部')
 const visibleTools = computed(() =>
-  creationTools.filter(
-    (tool) =>
-      // tool.code !== 'video-translation' && // 视频翻译暂不展示
-      filter.value === '全部' || tool.media === filter.value
-  )
+  creationTools.filter((tool) => filter.value === '全部' || tool.media === filter.value)
 )
 const icons: Record<string, Component> = {
   picture: PictureOutlined,

@@ -55,7 +55,11 @@
           </small>
         </footer>
       </aside>
-      <main class="translation__results scroll-area" aria-label="视频翻译结果">
+      <main
+        class="translation__results scroll-area"
+        :class="{ 'translation__results--guest': !isLoggedIn }"
+        aria-label="视频翻译结果"
+      >
         <Alert v-if="pollFailed" type="warning" message="任务列表读取失败">
           <template #action><Button type="link" @click="refresh">刷新</Button></template>
         </Alert>
@@ -87,8 +91,8 @@
           </article>
         </div>
         <div v-else-if="!pollFailed" class="translation__intro">
-          <h1>AI 视频翻译</h1>
-          <p>上传视频，AI 自动翻译画面字幕，保留原声。</p>
+          <h1>{{ publicPages[screenTextPath].heading }}</h1>
+          <p>{{ publicPages[screenTextPath].description }}</p>
           <div class="translation__examples">
             <article v-for="item in examples" :key="item.code">
               <video
@@ -102,6 +106,7 @@
               <strong>{{ item.name }}</strong>
             </article>
           </div>
+          <TranslationGuide :path="screenTextPath" />
         </div>
         <ResultPagination :current="page" :total="items.length" :page-size="pageSize" @change="page = $event" />
       </main>
@@ -125,6 +130,9 @@
   </PageContainer>
 </template>
 <script setup lang="ts">
+import { estimateMilliPoints, screenDefaults, screenExamples as examples } from '@/lib/translationMedia'
+import { publicPages, screenTextPath } from '@/lib/sitePages'
+import TranslationGuide from '@/components/tools/TranslationGuide.vue'
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { Alert, Button, Modal, Popconfirm, Select, Spin } from 'ant-design-vue'
 import { PlusOutlined, CloseOutlined, ArrowRightOutlined, DeleteOutlined, DownloadOutlined, LoadingOutlined, TranslationOutlined } from '@ant-design/icons-vue'
@@ -138,18 +146,6 @@ import { getTranslationBalance } from '../video-translation/api'
 import ResultCover from './ResultCover.vue'
 import { history, diagnoseTask, removeTask, type Item, config, createTask, getTask, getPlayback, getPreview, type LanguageGroup, type LabTask, type VideoLimits } from './api'
 
-const examples = [
-  {
-    code: 'ZH',
-    name: '中文',
-    url: 'https://shortvideo-1308198648.cos.ap-guangzhou.myqcloud.com/uploads/1797603260316_146c32366a304ea9a9845ab7103af1e2.mp4',
-  },
-  {
-    code: 'KO',
-    name: '韩语',
-    url: 'https://shortvideo-1308198648.cos.ap-guangzhou.myqcloud.com/uploads/1797756284622_d49bf56b243c4b18b950c979d6fbd742.mp4',
-  },
-]
 function pauseOtherExamples(event: Event) {
   const current = event.target as HTMLVideoElement
   current
@@ -160,9 +156,7 @@ function pauseOtherExamples(event: Event) {
     })
 }
 const sourceLanguage = ref('zh')
-const limits = ref<VideoLimits>({
-  extension: '.mp4', maxBytes: 200 * 1024 ** 2, maxSeconds: 300, maxLongEdge: 1920, maxShortEdge: 1080, maxBatch: 5,
-})
+const limits = ref<VideoLimits>({ ...screenDefaults })
 const maxDuration = computed(() => {
   const seconds = limits.value.maxSeconds
   return seconds % 60 === 0 ? `${seconds / 60} 分钟` : `${seconds} 秒`
@@ -186,7 +180,8 @@ const targetGroups = computed(() => groups.value.map(group => ({
   ...group,
   options: group.options.filter(item => item.value !== sourceLanguage.value),
 })).filter(group => group.options.length))
-function changeSourceLanguage(value: string) {
+function changeSourceLanguage(value: unknown) {
+  if (typeof value !== 'string') return
   targets.value = targets.value.map(t => t === value ? sourceLanguage.value : t)
   sourceLanguage.value = value
 }
@@ -241,7 +236,7 @@ const estimate = computed(() => {
   for (const item of inputs.value) {
     const seconds = durations.value.get(item)
     if (!seconds) return
-    total += Math.ceil(seconds * pointsPerSecond.value * 1000 - 1e-9)
+    total += estimateMilliPoints(seconds, pointsPerSecond.value)
   }
   return total * targets.value.length / 1000
 })
@@ -561,8 +556,10 @@ onBeforeUnmount(dispose)
     margin: 12px 0;
   }
   > p {
+    max-width: 38em;
+    line-height: 1.75;
     color: var(--color-ink-secondary);
-    margin: 8px 0 28px;
+    margin: 8px 0 20px;
   }
 }
 

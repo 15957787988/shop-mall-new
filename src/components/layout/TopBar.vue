@@ -64,6 +64,7 @@ import { Button } from 'ant-design-vue'
 import { StarOutlined } from '@ant-design/icons-vue'
 import UserMenu from '@/components/features/UserMenu.vue'
 const CreditDetailModal = defineAsyncComponent(() => import('@/components/features/CreditDetailModal.vue'))
+import { translationPath } from '@/lib/sitePages'
 import { BRAND_NAME } from '@/lib/brand'
 import type { MemberInfo } from '@/components/layout/api'
 
@@ -82,10 +83,11 @@ const props = defineProps<Props>()
 const route = useRoute()
 const navigation = [
   { label: '工作台', path: '/' },
+  { label: 'AI 视频翻译', path: translationPath },
   { label: '无限画布', path: '/canvas/index' },
 ]
 function isActive(path: string) {
-  return route.path === path
+  return route.path === path || route.path + '/' === path
 }
 const chargeOpen = ref(false)
 const displayPoint = computed(() => props.userInfo?.availablePoints ?? props.userInfo?.point ?? 0)

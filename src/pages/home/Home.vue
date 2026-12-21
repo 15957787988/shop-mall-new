@@ -1,8 +1,11 @@
 <template>
   <div class="workbench-home">
     <section class="home-hero">
-      <h1>电商图片与视频，<span>一站创作。</span></h1>
-      <p class="home-hero__description">从商品原图，到主图、详情页与带货视频。</p>
+      <h1>AI 视频翻译，<span>让海外买家听懂商品讲解</span></h1>
+      <p class="home-hero__description">
+        翻译视频字幕，生成多语言配音。
+        <router-link :to="translationPath">对比中英示例，开始翻译 <ArrowRightOutlined /></router-link>
+      </p>
       <div class="home-composer-shell">
         <div class="home-composer__modes" aria-label="创作方式">
           <button
@@ -169,14 +172,16 @@
   </div>
 </template>
 <script setup lang="ts">
-import { promptPath } from '@/lib/sitePages'
+import { promptPath, translationGuidePath, translationPath } from '@/lib/sitePages'
 import { imageAssetUrl } from '@/lib/image-assets'
 import { computed, defineComponent, h, onMounted, ref, watch } from 'vue'
 import { Popover } from 'ant-design-vue'
 import HomeShowcases from './HomeShowcases.vue'
 import { useRouter } from 'vue-router'
 import {
+  ArrowRightOutlined,
   FormOutlined,
+  TranslationOutlined,
   CheckOutlined,
   DownOutlined,
   PlusOutlined,
@@ -348,8 +353,8 @@ const modes = [
   { label: '视频创作', path: '/product-video', icon: VideoCameraOutlined },
 ]
 const shortcuts = [
+  { label: '视频翻译指南', path: translationGuidePath, icon: TranslationOutlined },
   { label: '商品图提示词', path: promptPath, icon: FormOutlined },
-  // { label: '视频翻译', path: '/video-translation', icon: VideoCameraOutlined },
   { label: '链接解析', path: '/media-parser', icon: LinkOutlined },
   // { label: '音频创作', path: '/audio', icon: AudioOutlined },
   { label: '资产库', path: '/agent-lib', icon: FolderOpenOutlined },
@@ -818,8 +823,14 @@ function startCreation() {
     padding-block: 16px;
     margin-block-end: 40px;
   }
+  .home-shortcuts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
   .home-hero h1 span {
     display: block;
+    font-size: clamp(20px, 6.5vw, 30px);
   }
   .home-hero__description {
     margin-block: 20px 28px;
