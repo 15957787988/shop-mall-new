@@ -125,7 +125,7 @@
               (!pending &&
                 (!videoUrl || seconds <= 0 || seconds > 600 || sourceLanguage === targetLanguage))
             "
-            >{{ pending ? '核对并继续原请求' : '开始翻译' }}</Button
+            >{{ pending ? '核对并继续原请求' : '开始翻译' }}<template v-if="!pending && estimatedPoints !== undefined">（{{ estimatedPoints }} 积分）</template></Button
           >
           <small v-if="isLoggedIn"
             >{{ estimate }}<template v-if="seconds"> · {{ seconds.toFixed(1) }} 秒</template></small
@@ -375,14 +375,16 @@ function pauseOtherExamples(event: Event) {
     })
 }
 const balance = ref<TranslationBalance>()
+const estimatedPoints = computed(() => {
+  const price = Number(config.value?.pointsPerSecond)
+  if (price > 0 && seconds.value > 0) return Math.ceil(price * seconds.value * 1000 - 1e-9) / 1000
+})
 const estimate = computed(() => {
   if (!config.value?.ready) return '服务启用后显示预估积分'
   const perSecond = Number(config.value.pointsPerSecond)
   const price = perSecond + ' ' + config.value.priceUnit
-  const cost = seconds.value > 0 ? ' · 预计冻结 ' + Math.ceil(perSecond * seconds.value * 1000 - 1e-9) / 1000 + ' 积分' : ''
-  const label = balance.value?.policyVersion === 2 ? '可用本金' : '可用积分'
-  const available = balance.value ? ' · ' + label + ' ' + balance.value.translationAvailablePoints : ''
-  return price + cost + available + ' · 按实际输出时长结算'
+  const available = balance.value ? ' · 可用 ' + balance.value.translationAvailablePoints + ' 积分' : ''
+  return price + ' · 仅限通用积分' + available + ' · 按实际输出时长结算'
 })
 watch(sourceLanguage, (value) => {
   if (targetLanguage.value === value) targetLanguage.value = value === 'en' ? 'zh' : 'en'
@@ -498,7 +500,7 @@ function stateName(state: string) {
         READY: '准备翻译',
         SUBMITTING: '提交翻译',
         PROCESSING: '正在翻译',
-        PAYMENT_PENDING: '待补足本金',
+        PAYMENT_PENDING: '待补足通用积分',
         SUCCESS: '翻译完成',
         FAILED: '翻译失败',
         REVIEW: '等待核对',
@@ -549,6 +551,8 @@ onUnmounted(() => {
 })
 </script>
 <style scoped lang="scss">
+@use '@/assets/style/translation-form';
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -556,127 +560,6 @@ onUnmounted(() => {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-.translation {
-  display: grid;
-  grid-template-columns: var(--layout-form-width) minmax(0, 1fr);
-  height: 100%;
-  min-height: 0;
-  color: var(--color-ink-primary);
-  background: var(--color-surface-1);
-}
-.translation__form {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  background: var(--color-surface-0);
-  border-right: 1px solid var(--color-border-whisper);
-}
-.translation__fields {
-  border: 0;
-  margin: 0;
-  padding: 24px;
-  overflow: auto;
-  flex: 1;
-  min-height: 0;
-  section + section {
-    margin-top: 30px;
-  }
-  h2,
-  section > label:not(.translation__upload),
-  section > h2 {
-    display: block;
-    font-size: 15px;
-    font-weight: 600;
-    margin: 0 0 14px;
-  }
-  small {
-    display: block;
-    color: var(--color-ink-tertiary);
-    font-size: 12px;
-    margin-top: 9px;
-  }
-}
-.translation__select {
-  width: 100%;
-  min-width: 0;
-  height: 44px;
-  :deep(.ant-select-selector) {
-    height: 44px !important;
-    padding: 0 12px !important;
-    border-radius: 10px !important;
-    border-color: var(--color-border-whisper) !important;
-    background: var(--color-surface-1) !important;
-  }
-  :deep(.ant-select-selection-item) {
-    line-height: 42px !important;
-  }
-}
-.translation__upload-control {
-  width: 100%;
-  :deep(.ant-upload-wrapper) {
-    display: block;
-    width: 100%;
-  }
-  :deep(.ant-upload.ant-upload-drag) {
-    width: 100%;
-    height: auto;
-    padding: 0;
-    border: 0;
-    background: transparent;
-  }
-  :deep(.ant-upload-btn) {
-    width: 100%;
-    height: auto;
-    padding: 0;
-  }
-  :deep(.ant-upload-drag-container) {
-    display: block;
-  }
-  :deep(.ant-upload-drag-hover) .translation__upload {
-    outline: 2px solid var(--color-workbench-blue);
-    background: var(--color-workbench-tint);
-  }
-}
-.translation__upload {
-  box-sizing: border-box;
-  width: 100%;
-  position: relative;
-  display: flex;
-  min-height: 200px;
-  padding: 20px;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  border: 2px dashed var(--color-workbench-line);
-  border-radius: var(--radius-panel);
-  cursor: pointer;
-  text-align: center;
-  input {
-    position: absolute;
-    inset: 0;
-    opacity: 0;
-    width: 100%;
-    cursor: pointer;
-  }
-  &:focus-within,
-  &.dragging {
-    outline: 2px solid var(--color-workbench-blue);
-    background: var(--color-workbench-tint);
-  }
-  strong {
-    font-size: 14px;
-  }
-}
-.translation__plus {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  font-size: 24px;
-  background: var(--color-surface-1);
 }
 .translation__source video {
   display: block;
@@ -708,12 +591,6 @@ onUnmounted(() => {
     background: var(--color-media-backdrop);
   }
 }
-.translation__languages {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr);
-  gap: 8px;
-  align-items: center;
-}
 .translation__toggle {
   display: flex !important;
   align-items: center;
@@ -722,18 +599,6 @@ onUnmounted(() => {
   border-radius: 10px;
   background: var(--color-surface-1);
   font-weight: 400 !important;
-}
-.translation__footer {
-  padding: 16px 24px;
-  border-top: 1px solid var(--color-border-whisper);
-  text-align: center;
-  p,
-  small {
-    display: block;
-    font-size: 12px;
-    color: var(--color-ink-secondary);
-    margin: 8px 0;
-  }
 }
 .translation__error {
   color: var(--color-danger) !important;

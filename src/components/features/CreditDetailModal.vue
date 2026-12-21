@@ -11,7 +11,7 @@
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'feature'">
           <strong>{{ feature(record) }}</strong>
-          <div class="credit-secondary">{{ record.model }}</div>
+          <div class="credit-secondary">{{ record.model }}<template v-if="record.targetLanguage"> · {{ record.targetLanguage }}</template></div>
         </template>
         <template v-else-if="column.key === 'amount'">
           <span :class="{ 'credit-income': Number(record.amount) > 0 }">{{ change(record) }}</span>
@@ -30,6 +30,7 @@
     <Modal :open="!!selected" title="积分变动详情" :footer="null" @cancel="selected = null">
       <Descriptions v-if="selected" :column="1" bordered size="small">
         <DescriptionsItem label="使用功能">{{ feature(selected) }}</DescriptionsItem>
+        <DescriptionsItem v-if="selected.targetLanguage" label="目标语言">{{ selected.targetLanguage }}</DescriptionsItem>
         <DescriptionsItem label="记录编号">{{ selected.businessKey || selected.recordKey }}</DescriptionsItem>
         <DescriptionsItem label="积分变动">{{ change(selected) }}</DescriptionsItem>
         <DescriptionsItem label="积分来源">{{ sourceText(selected) }}</DescriptionsItem>
@@ -58,6 +59,7 @@ interface RecordItem {
   creationTool?: string
   kind?: string
   model?: string
+  targetLanguage?: string
   state: string
   amount?: number | string
   generalAmount?: number | string
@@ -81,6 +83,9 @@ const pageNo = ref(1)
 const pageSize = ref(10)
 const typeOptions = [
   { label: '全部变动', value: 'ALL' }, { label: '消费', value: 'CONSUMPTION' },
+  { label: '全部视频翻译', value: 'TRANSLATION' },
+  { label: '画面文字翻译', value: 'TRANSLATION_LAB' },
+  { label: '视频翻译（点播）', value: 'TRANSLATION_VOD' },
   { label: '充值', value: 'RECHARGE' }, { label: '含退款的消费', value: 'REFUND' },
   { label: '人工调整', value: 'ADJUSTMENT' },
 ]
@@ -99,7 +104,8 @@ const tools: Record<string, string> = {
 function feature(row: RecordItem) {
   if (row.recordType === 'RECHARGE') return '积分充值'
   if (row.recordType === 'ADJUSTMENT') return Number(row.amount) < 0 ? '管理员扣减' : '管理员增加'
-  if (row.businessKey?.startsWith('translation:')) return '视频翻译'
+  if (row.businessKey?.startsWith('translation:lab:')) return '画面文字翻译'
+  if (row.businessKey?.startsWith('translation:')) return '视频翻译（点播）'
   if (row.creationTool && tools[row.creationTool]) return tools[row.creationTool]
   if (row.businessKey?.startsWith('product-image:')) return '商品图片生成'
   return ({ image: '图片创作', video: '视频创作', audio: '音频创作' } as Record<string, string>)[row.kind || ''] || 'AI 任务'

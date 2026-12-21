@@ -227,6 +227,16 @@ export const creationTools = [
     .slice(0, 3)
     .map((tool) => ({ ...tool, href: `/${tool.code}`, media: '图片' })),
   {
+    code: 'video-local-lab',
+    name: '画面文字翻译',
+    description: '翻译视频画面中的文字，自动合成多语言成片，保留原声。',
+    icon: 'video',
+    cover: 'landscape',
+    tone: 'sky',
+    href: '/video-local-lab',
+    media: '视频',
+  },
+  {
     code: 'video-remix',
     name: '视频复刻',
     description: '分析原片镜头与节奏，按参考素材制作新视频。',

@@ -34,22 +34,22 @@
           <div class="tool-card__comparison" aria-hidden="true">
             <div class="tool-card__before">
               <video
-                v-if="tool.code === 'video-translation'"
-                :src="translationSource"
+                v-if="translationPreviews[tool.code]"
+                :src="translationPreviews[tool.code].source"
                 muted
                 playsinline
                 preload="metadata"
                 @loadedmetadata="showVideoCover"
               />
               <img v-else :src="coverUrl(tool)" alt="" loading="lazy" /><span>{{
-                tool.code === 'video-translation' ? '中文原视频' : '素材'
+                translationPreviews[tool.code] ? '中文原视频' : '素材'
               }}</span>
             </div>
             <ArrowRightOutlined class="tool-card__flow" />
             <div class="tool-card__after">
               <video
-                v-if="tool.code === 'video-translation'"
-                :src="translationResult"
+                v-if="translationPreviews[tool.code]"
+                :src="translationPreviews[tool.code].result"
                 muted
                 playsinline
                 preload="metadata"
@@ -58,8 +58,8 @@
               <img v-else :src="coverUrl(tool)" alt="" loading="lazy" />
               <PlayCircleOutlined v-if="tool.media === '视频'" class="tool-card__play" />
               <span>{{
-                tool.code === 'video-translation'
-                  ? '英语翻译'
+                translationPreviews[tool.code]
+                  ? translationPreviews[tool.code].label
                   : tool.media === '视频'
                   ? '视频创作'
                   : '效果示例'
@@ -70,8 +70,8 @@
         <template v-else>
           <div :class="['tool-card__visual', `tool-card__visual--${tool.tone}`]">
             <video
-              v-if="tool.code === 'video-translation'"
-              :src="translationResult"
+              v-if="translationPreviews[tool.code]"
+              :src="translationPreviews[tool.code].result"
               muted
               playsinline
               preload="metadata"
@@ -133,6 +133,18 @@ const translationSource =
   'https://shortvideo-1308198648.cos.ap-guangzhou.myqcloud.com/video-translation/source/1797000961398_565af475af9d47109d4221f8f4f6bf72.mp4'
 const translationResult =
   'https://shortvideo-1308198648.cos.ap-guangzhou.myqcloud.com/video-translation/results/4cc9131ddf3a47c0939e97d292350583.mp4'
+const translationPreviews: Record<string, { source: string; result: string; label: string }> = {
+  'video-translation': {
+    source: translationSource,
+    result: translationResult,
+    label: '英语翻译',
+  },
+  'video-local-lab': {
+    source: 'https://shortvideo-1308198648.cos.ap-guangzhou.myqcloud.com/uploads/1797603260316_146c32366a304ea9a9845ab7103af1e2.mp4',
+    result: 'https://shortvideo-1308198648.cos.ap-guangzhou.myqcloud.com/uploads/1797756284622_d49bf56b243c4b18b950c979d6fbd742.mp4',
+    label: '韩语翻译',
+  },
+}
 function showVideoCover(event: Event) {
   const video = event.target as HTMLVideoElement
   if (video.duration > 0.1) video.currentTime = 0.1
