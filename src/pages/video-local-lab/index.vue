@@ -61,13 +61,13 @@
         aria-label="视频翻译结果"
       >
         <Alert v-if="pollFailed" type="warning" message="任务列表读取失败">
-          <template #action><Button type="link" @click="refresh">刷新</Button></template>
+          <template #action><Button type="link" @click="refresh()">刷新</Button></template>
         </Alert>
         <div v-if="items.length" class="translation__grid">
           <article v-for="row in pagedTasks" :key="row.job.id" class="translation__task" :title="row.name"
             :aria-label="row.name + ' · ' + label(row.source) + ' → ' + label(row.job.target)">
             <template v-if="row.job.state === 'SUCCESS' || (row.job.state !== 'FAILED' && row.job.hasPreview)">
-              <ResultCover :id="row.job.id" :duration="row.job.duration" :language="label(row.job.target)"
+              <ResultCover :job="row.job" :duration="row.job.duration" :language="label(row.job.target)"
                 @play="openMedia(row)" />
             </template>
             <div v-else class="translation__progress" role="status">
@@ -144,7 +144,7 @@ import { validateLibrarySelection } from '@/components/AssetLibrary/selection'
 import { useAuth } from '@/composables/useAuth'
 import { getTranslationBalance } from '../video-translation/api'
 import ResultCover from './ResultCover.vue'
-import { history, diagnoseTask, removeTask, type Item, config, createTask, getTask, getPlayback, getPreview, type LanguageGroup, type LabTask, type VideoLimits } from './api'
+import { getTasks, diagnoseTask, removeTask, type Item, config, createTask, playbackUrl, getPreview, type LanguageGroup, type LabTask, type VideoLimits } from './api'
 
 function pauseOtherExamples(event: Event) {
   const current = event.target as HTMLVideoElement
@@ -257,7 +257,7 @@ function label(code: string) {
   return groups.value.flatMap(g => g.options).find(o => o.value === code)?.label || code
 }
 let timer: ReturnType<typeof setTimeout> | undefined
-let version = 0, pollVersion = 0, mediaVersion = 0
+let version = 0, pollVersion = 0, balanceVersion = 0, mediaVersion = 0
 function selectFile(file: File) {
   if (!enabled.value || busy.value || !isLoggedIn.value) return false
   if (inputs.value.length >= inputLimit.value) error.value = `当前模式最多上传 ${inputLimit.value} 个视频`
@@ -321,21 +321,34 @@ async function openMedia(row: Item, download = false) {
   if (!download) selected.value = row
   else action.value = row.job.id
   try {
-    if (!download) {
-      const { url } = await getPlayback(row.job.id)
+    let url = playbackUrl(row.job)
+    if (!url && row.job.playbackUrl) {
+      const [fresh] = await getTasks([row.job.id])
       if (current !== mediaVersion) return
-      if (url) { media.value = url; return }
+      if (fresh) row.job = fresh.job
+      url = playbackUrl(row.job)
     }
-    const blob = await getPreview(row.job.id, 'translated')
+    if (!download) {
+      if (url) { media.value = url; return }
+      const blob = await getPreview(row.job.id, 'translated')
+      if (current === mediaVersion) media.value = URL.createObjectURL(blob)
+      return
+    }
+    if (!url) {
+      error.value = '暂无可用的下载地址，请刷新任务列表后重试'
+      return
+    }
+    // 跨域直链的 download 属性可能被浏览器忽略，转成本地 URL 保留文件名。
+    const response = await fetch(url)
+    if (!response.ok) throw new Error('下载失败')
+    const blob = await response.blob()
     if (current !== mediaVersion) return
-    const url = URL.createObjectURL(blob)
-    if (download) {
-      const a = document.createElement('a')
-      a.href = url
-      a.download = row.name.replace(/\.mp4$/i, '') + '-' + label(row.job.target) + '.mp4'
-      a.click()
-      setTimeout(() => URL.revokeObjectURL(url), 30000)
-    } else media.value = url
+    const objectUrl = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = objectUrl
+    a.download = row.name.replace(/\.mp4$/i, '') + '-' + label(row.job.target) + '.mp4'
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 30000)
   } catch {
     if (current === mediaVersion) {
       error.value = '成片加载失败，请稍后再试'
@@ -360,42 +373,36 @@ async function diagnose() {
   } finally { if (current === version) diagnosing.value = false }
 }
 
-async function refresh() {
+async function refresh(activeOnly = false) {
   if (!isLoggedIn.value) return
   if (timer) clearTimeout(timer)
   const current = ++pollVersion
   try {
-    const [rows, balance] = await Promise.all([history(), getTranslationBalance().catch(() => undefined)])
+    const ids = activeOnly ? items.value.filter(row => processing(row.job)).map(row => row.job.id) : undefined
+    if (ids && !ids.length) return
+    const rows = await getTasks(ids)
     if (current !== pollVersion) return
-    available.value = balance?.translationAvailablePoints
-    const unique = new Map<string, Item>()
-    for (const row of rows) if (!unique.has(row.job.id)) unique.set(row.job.id, row)
-    const previous = new Map(items.value.map(row => [row.job.id, row.job]))
-    for (const row of unique.values()) {
-      const old = previous.get(row.job.id)
-      if (old?.state === row.job.state && !processing(old)) row.job = old
+    if (ids) {
+      // 返回结果包含刚结束的任务。已移除的任务不再轮询。
+      const updates = new Map(rows.map(row => [row.job.id, row]))
+      items.value = items.value.flatMap(row => processing(row.job) ? updates.get(row.job.id) ?? [] : row)
+    } else {
+      items.value = rows
     }
-    items.value = Array.from(unique.values())
+    if (!ids || rows.length < ids.length || rows.some(row => !processing(row.job))) {
+      const request = ++balanceVersion
+      void getTranslationBalance().then(balance => {
+        if (request === balanceVersion) available.value = balance.translationAvailablePoints
+      }).catch(() => { /* 保留上次余额 */ })
+    }
     page.value = Math.min(page.value, Math.max(1, Math.ceil(items.value.length / pageSize)))
     pollFailed.value = false
   } catch { if (current === pollVersion) pollFailed.value = true }
   finally {
     if (current === pollVersion && (pollFailed.value || items.value.some(row => processing(row.job))))
-      timer = setTimeout(() => void refresh(), 5000)
+      timer = setTimeout(() => void refresh(activeOnly || !pollFailed.value), 5000)
   }
 }
-// 只获取当前页的进度和历史任务状态，轮询不下载视频或触发合成。
-watch(pagedTasks, rows => {
-  if (!isLoggedIn.value) return
-  const current = pollVersion
-  for (const row of rows) {
-    if (row.job.state === 'QUEUED' || row.job.state === 'NO_TEXT' || row.job.hasPreview !== undefined) continue
-    void getTask(row.job.id).then(detail => {
-      if (current !== pollVersion || row.job.state !== detail.state) return
-      Object.assign(row.job, detail)
-    }).catch(() => { /* 保留列表已知状态 */ })
-  }
-})
 async function changeTask(row: Item, change: (id: string) => Promise<boolean>) {
   if (!isLoggedIn.value || action.value) return
   const current = version
@@ -443,6 +450,7 @@ async function submit() {
 function dispose() {
   version++
   pollVersion++
+  balanceVersion++
   if (timer) clearTimeout(timer)
   closeMedia()
   inputs.value = []

@@ -367,7 +367,7 @@ watch(sourceLanguage, (value) => {
   if (targetLanguage.value === value) targetLanguage.value = value === 'en' ? 'zh' : 'en'
 })
 let disposed = false,
-  loading = false,
+  listVersion = 0,
   timer: number | undefined
 const storageKey = () => `video-translation:pending:${userInfo.value?.id}`
 function validateSourceFile(file: File) {
@@ -395,35 +395,28 @@ function readDuration(event: Event) {
   seconds.value = Number.isFinite(duration) ? duration : 0
   mediaError.value = duration > voiceLimits.maxSeconds ? `视频时长不能超过${voiceLimits.maxSeconds / 60}分钟` : ''
 }
-async function refresh() {
-  if (disposed || loading || !isLoggedIn.value) return
-  loading = true
-  const owner = userInfo.value?.id
+async function tick() {
+  clearTimeout(timer)
+  if (disposed || !isLoggedIn.value) return
+  const current = ++listVersion
   const session = sessionVersion.value
+  const valid = () => !disposed && isLoggedIn.value && current === listVersion && session === sessionVersion.value
   try {
     const [result, currentBalance] = await Promise.all([getTasks(), getTranslationBalance().catch(() => undefined)])
-    if (!disposed && isLoggedIn.value && session === sessionVersion.value && owner === userInfo.value?.id) {
-      balance.value = currentBalance
-      tasks.value = result
-      listError.value = ''
-      if (pending.value && result.some((t) => t.settings.submitKey === pending.value?.submitKey)) {
-        localStorage.removeItem(storageKey())
-        pending.value = undefined
-      }
+    if (!valid()) return
+    balance.value = currentBalance
+    tasks.value = result
+    listError.value = ''
+    if (pending.value && result.some(t => t.settings.submitKey === pending.value?.submitKey)) {
+      localStorage.removeItem(storageKey())
+      pending.value = undefined
     }
+    if (result.every(t => ['SUCCESS', 'FAILED', 'REVIEW'].includes(t.state))) return
   } catch {
-    if (isLoggedIn.value && session === sessionVersion.value) listError.value = '任务列表读取失败，将自动重试'
-  } finally {
-    loading = false
+    if (!valid()) return
+    listError.value = '任务列表读取失败，将自动重试'
   }
-}
-async function tick() {
-  const session = sessionVersion.value
-  await refresh()
-  if (!disposed && isLoggedIn.value && session === sessionVersion.value) {
-    clearTimeout(timer)
-    timer = window.setTimeout(tick, 8000)
-  }
+  timer = window.setTimeout(tick, 8000)
 }
 async function submit() {
   if (submitting.value || uploading.value) return
@@ -455,7 +448,7 @@ async function submit() {
     localStorage.removeItem(key)
     if (disposed || owner !== userInfo.value?.id) return
     pending.value = undefined
-    await refresh()
+    await tick()
   } catch (e) {
     if (disposed || owner !== userInfo.value?.id) return
     error.value = e instanceof Error ? e.message : '提交结果暂未确认，请核对并继续原请求'
@@ -489,7 +482,7 @@ watch(
   [isLoggedIn, sessionVersion, () => userInfo.value?.id],
   () => {
     clearTimeout(timer)
-    loading = false
+    listVersion++
     selected.value = undefined
     page.value = 1
     balance.value = undefined
@@ -517,8 +510,6 @@ async function loadTranslationConfig() {
   } catch {
     error.value = '服务配置读取失败，请刷新重试'
   }
-  clearTimeout(timer)
-  void tick()
 }
 watch(isLoggedIn, () => { error.value = ''; void loadTranslationConfig() })
 onMounted(() => { void loadTranslationConfig() })

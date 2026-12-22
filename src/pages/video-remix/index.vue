@@ -258,7 +258,7 @@
           <ResultPagination
             :current="historyPage"
             :total="total"
-            :page-size="10"
+            :page-size="PAGE_SIZE"
             :loading="historyLoading"
             @change="fetchHistory"
           />
@@ -330,7 +330,7 @@ import {
 import {
   deleteStudioWork,
   downloadStudioFile,
-  getStudioWork,
+  PAGE_SIZE,
   loadStudioModels,
   studioFileName,
   type StudioWork,
@@ -521,7 +521,7 @@ async function fetchHistory(no = historyPage.value) {
   try {
     const result = await pageReplicateTasks(no)
     if (disposed || currentSession !== session || seq !== historySeq) return
-    const lastPage = Math.max(1, Math.ceil(result.total / 10))
+    const lastPage = Math.max(1, Math.ceil(result.total / PAGE_SIZE))
     if (no > lastPage) {
       await fetchHistory(lastPage)
       return
@@ -530,7 +530,6 @@ async function fetchHistory(no = historyPage.value) {
     historyPage.value = no
     total.value = result.total || 0
     historyError.value = ''
-    void loadWorks(result.list, currentSession)
   } catch (e: unknown) {
     if (!disposed && currentSession === session && seq === historySeq)
       historyError.value = e instanceof Error ? e.message : '记录加载失败'
@@ -554,9 +553,6 @@ watch([isLoggedIn, sessionVersion], ([loggedIn]) => {
   clearTimeout(timer)
   tasks.value = []
   historyPage.value = 1
-  works.value = {}
-  workErrors.value = {}
-  requestedStates = {}
   previewOpen.value = false
   previewTask.value = undefined
   refAudios.value = []
@@ -574,42 +570,18 @@ onBeforeUnmount(() => {
   clearTimeout(timer)
 })
 
-const works = ref<Record<number, StudioWork>>({})
-const workErrors = ref<Record<number, string>>({})
-let requestedStates: Record<number, string> = {}
 const previewOpen = ref(false)
 const previewTask = ref<ReplicateTask>()
 const previewWork = computed(() => (previewTask.value ? workFor(previewTask.value) : undefined))
 const downloadingId = ref<number>()
 function workFor(task: ReplicateTask): StudioWork {
-  const stored = task.canvasTaskId ? works.value[task.canvasTaskId] : undefined
   return {
-    ...stored,
+    ...task.work,
     id: task.canvasTaskId || task.id,
     status: task.status === 'SUCCESS' ? 20 : task.status === 'FAILED' ? 30 : 10,
     videoUrl: task.resultUrl || undefined,
     createTime: task.createdAt,
   }
-}
-async function loadWorks(rows: ReplicateTask[], currentSession: number) {
-  await Promise.allSettled(
-    rows.map(async (task) => {
-      const id = task.canvasTaskId
-      if (!id || requestedStates[id] === task.status) return
-      requestedStates[id] = task.status
-      try {
-        const work = await getStudioWork('video', id)
-        if (disposed || session !== currentSession || requestedStates[id] !== task.status) return
-        if (!work) throw new Error('生成信息暂不可用')
-        works.value[id] = work
-        delete workErrors.value[id]
-      } catch (e: unknown) {
-        if (disposed || session !== currentSession || requestedStates[id] !== task.status) return
-        delete requestedStates[id]
-        workErrors.value[id] = e instanceof Error ? e.message : '生成信息加载失败'
-      }
-    })
-  )
 }
 function taskDescription(task: ReplicateTask) {
   if (pendingStatuses.has(task.status)) return '进行中'

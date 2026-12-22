@@ -19,7 +19,7 @@ export interface StudioWorkGroup {
   details: StudioWork[]
 }
 
-const PAGE_SIZE = 10
+export const PAGE_SIZE = 15
 
 export interface StudioWork {
   targetPlatform?: string
@@ -59,19 +59,14 @@ export function loadStudioModels(kind: StudioKind) {
   return fetchCommonAiModels(type, undefined, kind === 'video')
 }
 
-export function pageStudioWorks(
-  _kind: StudioKind,
-  pageNo: number,
-  pageSize = PAGE_SIZE,
-  _creationTool?: string
-) {
+export function pageStudioWorks(pageNo: number, ids?: number[]) {
   const creationTool = 'product-retouch'
   const url = '/admin-api/ai/image/my-batch-page'
   return http.get<PageResult<StudioWorkGroup>>(url, {
     pageNo,
-    pageSize,
-    excludeCanvas: true,
-    ...(creationTool ? { creationTool } : {}),
+    pageSize: PAGE_SIZE,
+    creationTool,
+    ...(ids ? { ids: ids.join(',') } : {}),
   }).then(page => ({
     total: page.total,
     list: page.list.flatMap(group => group.details.map(work => ({
@@ -79,11 +74,6 @@ export function pageStudioWorks(
       creationBatchId: work.creationBatchId || group.id,
     }))),
   }))
-}
-
-export function getStudioWork(_kind: StudioKind, id: number) {
-  const url = '/admin-api/ai/image/get-my'
-  return http.get<StudioWork | null>(url, { id })
 }
 
 export function deleteStudioWork(_kind: StudioKind, id: number) {

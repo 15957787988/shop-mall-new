@@ -87,7 +87,7 @@
     <ResultPagination
       :current="page"
       :total="total"
-      :page-size="10"
+      :page-size="PAGE_SIZE"
       :loading="loading"
       @change="load"
     />
@@ -115,6 +115,7 @@
 </template>
 
 <script setup lang="ts">
+import { isPendingImage as pending, refreshPendingImages } from '@/lib/creation/image-task-updates'
 import GenerationLoading from '@/components/ui/GenerationLoading.vue'
 import CreationDemo from '@/components/CreationDemo.vue'
 import ResultPagination from '@/components/ui/ResultPagination.vue'
@@ -131,7 +132,7 @@ import { useToast } from '@/composables/useToast'
 import {
   deleteStudioWork,
   downloadStudioFile,
-  getStudioWork,
+  PAGE_SIZE,
   pageStudioWorks,
   studioFileName,
   type StudioWork,
@@ -164,7 +165,6 @@ const downloading = ref<number>()
 const downloadingGroup = ref('')
 let version = 0
 let timer: ReturnType<typeof setTimeout> | undefined
-const pending = (work: StudioWork) => work.status !== 20 && work.status !== 30
 const groups = computed(() => {
   const batches = new Map<string, ResultGroup>()
   for (const work of works.value) {
@@ -227,12 +227,9 @@ function schedule() {
 async function poll() {
   const token = version
   try {
-    const updates = await Promise.all(
-      works.value.filter(pending).map((work) => getStudioWork('image', work.id))
-    )
+    const updated = await refreshPendingImages(works.value, ids => pageStudioWorks(page.value, ids))
     if (token !== version) return
-    for (const item of updates)
-      if (item) works.value = works.value.map((work) => (work.id === item.id ? item : work))
+    works.value = updated
     error.value = ''
     schedule()
   } catch {
@@ -251,9 +248,9 @@ async function load(no = 1) {
   }
   loading.value = true
   try {
-    const result = await pageStudioWorks('image', no, 10, 'fashion-set')
+    const result = await pageStudioWorks(no)
     if (token !== version) return
-    const lastPage = Math.max(1, Math.ceil(result.total / 10))
+    const lastPage = Math.max(1, Math.ceil(result.total / PAGE_SIZE))
     if (no > lastPage) {
       await load(lastPage)
       return

@@ -80,7 +80,7 @@
         </div>
       </article>
     </div>
-    <ResultPagination :current="page" :total="total" :page-size="10" :loading="loading" @change="load" />
+    <ResultPagination :current="page" :total="total" :page-size="PAGE_SIZE" :loading="loading" @change="load" />
     <Modal
       :open="!!preview"
       :footer="null"
@@ -111,6 +111,7 @@
   </section>
 </template>
 <script setup lang="ts">
+import { isPendingImage as pending, refreshPendingImages } from '@/lib/creation/image-task-updates'
 import GenerationLoading from '@/components/ui/GenerationLoading.vue'
 import CreationDemo from '@/components/CreationDemo.vue'
 import ResultPagination from '@/components/ui/ResultPagination.vue'
@@ -119,7 +120,7 @@ import { Alert, Button, Modal } from 'ant-design-vue'
 import { DeleteOutlined, DownloadOutlined, FolderOpenOutlined, PictureOutlined, PlayCircleOutlined, WarningOutlined } from '@ant-design/icons-vue'
 import { useAuth } from '@/composables/useAuth'
 import { useToast } from '@/composables/useToast'
-import { deleteStudioWork, downloadStudioFile, getStudioWork, pageStudioWorks, studioFileName, type StudioKind, type StudioWork } from '@/pages/detail-page/api'
+import { deleteStudioWork, downloadStudioFile, PAGE_SIZE, pageStudioWorks, studioFileName, type StudioKind, type StudioWork } from '@/pages/detail-page/api'
 import DetailPageResults from './DetailPageResults.vue'
 import StudioParams from '@/components/studio/StudioParams.vue'
 import StudioReferences from '@/components/studio/StudioReferences.vue'
@@ -139,7 +140,6 @@ const preview = ref<StudioWork>()
 const downloading = ref<number>()
 let version = 0
 let timer: ReturnType<typeof setTimeout> | undefined
-const pending = (work: StudioWork) => work.status !== 20 && work.status !== 30
 const src = (work: StudioWork) => kind === 'video' ? work.videoUrl || '' : work.picUrl || ''
 function formatTime(value: StudioWork['createTime']) {
   if (!value) return ''
@@ -154,9 +154,9 @@ function schedule() {
 async function poll() {
   const token = version
   try {
-    const updates = await Promise.all(works.value.filter(pending).map(work => getStudioWork(kind, work.id)))
+    const updated = await refreshPendingImages(works.value, ids => pageStudioWorks(page.value, ids))
     if (token !== version) return
-    for (const item of updates) if (item) works.value = works.value.map(work => work.id === item.id ? item : work)
+    works.value = updated
     error.value = ''
     schedule()
   } catch {
@@ -170,9 +170,9 @@ async function load(no = 1) {
   if (!isLoggedIn.value) { works.value = []; total.value = 0; loading.value = false; return }
   loading.value = true
   try {
-    const result = await pageStudioWorks(kind, no, 10, toolCode)
+    const result = await pageStudioWorks(no)
     if (token !== version) return
-    const lastPage = Math.max(1, Math.ceil(result.total / 10))
+    const lastPage = Math.max(1, Math.ceil(result.total / PAGE_SIZE))
     if (no > lastPage) { await load(lastPage); return }
     works.value = result.list || []
     total.value = result.total || 0

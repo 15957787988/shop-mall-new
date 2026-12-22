@@ -27,6 +27,7 @@ export interface ReplicateSettings {
 }
 
 export interface ReplicateTask {
+  work?: StudioWork | null
   id: number
   status:
     | 'QUEUED'
@@ -60,8 +61,9 @@ export function createReplicateTask(
   })
 }
 
+export const PAGE_SIZE = 15
 export function pageReplicateTasks(pageNo = 1) {
-  return http.get<{ list: ReplicateTask[]; total: number }>(path, { pageNo, pageSize: 10 })
+  return http.get<{ list: ReplicateTask[]; total: number }>(path, { pageNo, pageSize: PAGE_SIZE })
 }
 
 export type StudioKind = 'image' | 'video'
@@ -101,11 +103,6 @@ export interface StudioWork {
 export function loadStudioModels(kind: StudioKind) {
   const type = kind === 'image' ? CommonModelType.IMAGE : CommonModelType.VIDEO
   return fetchCommonAiModels(type, undefined, kind === 'video')
-}
-
-export function getStudioWork(kind: StudioKind, id: number) {
-  const url = kind === 'image' ? '/admin-api/ai/image/get-my' : '/admin-api/ai/video/get-my'
-  return http.get<StudioWork | null>(url, { id })
 }
 
 export function deleteStudioWork(_kind: StudioKind, id: number) {

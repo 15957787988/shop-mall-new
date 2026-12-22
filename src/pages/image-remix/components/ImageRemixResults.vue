@@ -64,7 +64,7 @@
     <ResultPagination
       :current="page"
       :total="total"
-      :page-size="12"
+      :page-size="PAGE_SIZE"
       :loading="loading"
       @change="load"
     />
@@ -94,6 +94,7 @@
   </section>
 </template>
 <script setup lang="ts">
+import { isPendingImage as pending, refreshPendingImages } from '@/lib/creation/image-task-updates'
 import StudioWorkDate from '@/components/studio/StudioWorkDate.vue'
 import GenerationLoading from '@/components/ui/GenerationLoading.vue'
 import CreationDemo from '@/components/CreationDemo.vue'
@@ -110,7 +111,7 @@ import { useToast } from '@/composables/useToast'
 import {
   deleteStudioWork,
   downloadStudioFile,
-  getStudioWork,
+  PAGE_SIZE,
   pageStudioWorks,
   studioFileName,
   type StudioKind,
@@ -138,7 +139,6 @@ const preview = ref<StudioWork>()
 const downloading = ref<number>()
 let version = 0
 let timer: ReturnType<typeof setTimeout> | undefined
-const pending = (work: StudioWork) => work.status !== 20 && work.status !== 30
 const src = (work: StudioWork) => work.picUrl || ''
 function schedule() {
   clearTimeout(timer)
@@ -148,12 +148,9 @@ function schedule() {
 async function poll() {
   const token = version
   try {
-    const updates = await Promise.all(
-      works.value.filter(pending).map((work) => getStudioWork(kind, work.id))
-    )
+    const updated = await refreshPendingImages(works.value, ids => pageStudioWorks(page.value, ids))
     if (token !== version) return
-    for (const item of updates)
-      if (item) works.value = works.value.map((work) => (work.id === item.id ? item : work))
+    works.value = updated
     error.value = ''
     schedule()
   } catch {
@@ -172,9 +169,9 @@ async function load(no = 1) {
   }
   loading.value = true
   try {
-    const result = await pageStudioWorks(kind, no, 12, toolCode)
+    const result = await pageStudioWorks(no)
     if (token !== version) return
-    const lastPage = Math.max(1, Math.ceil(result.total / 12))
+    const lastPage = Math.max(1, Math.ceil(result.total / PAGE_SIZE))
     if (no > lastPage) {
       await load(lastPage)
       return

@@ -18,6 +18,8 @@ export interface LanguageGroup {
 export interface LabTask {
   state: 'QUEUED' | 'RUNNING' | 'PAYMENT_PENDING' | 'FAILED' | 'REVIEW_REQUIRED' | 'SUCCESS' | 'NO_TEXT'
   stage?: string
+  playbackUrl?: string
+  playbackExpiresAt?: number
   hasPreview?: boolean
   canDiagnose?: boolean
   canContinueOverlay?: boolean
@@ -26,9 +28,13 @@ export interface LabTask {
 }
 
 export const config = () => http.get<{ pointsPerSecond: number; sourceLanguages?: { value: string; label: string }[]; limits?: VideoLimits; autoCompose?: boolean; subtitleMode?: 'unconfigured' | 'overlay'; languageGroups?: LanguageGroup[]; enabled: boolean; ready: boolean; eraseProvider?: string; textTranslation?: string; seedXConfigured?: boolean; volcengineOcr?: boolean; cloudUpload?: boolean }>(base + '/config')
+export function playbackUrl(job: LabTask) {
+  return job.playbackExpiresAt && job.playbackExpiresAt > Date.now() + 30000 ? job.playbackUrl : undefined
+}
 export interface Job extends LabTask { id: string; target: string }
 export interface Item { batch: string; slot: number; name: string; source: string; job: Job }
-export const history = () => http.get<Item[]>(base + '/history')
+export const getTasks = (ids?: string[]) =>
+  http.get<Item[]>(base + '/tasks', ids ? { ids: ids.join(',') } : undefined)
 export function createTask(source: File | LibraryAsset, sourceLanguage: string, targets: string[], batch: string, slot: number) {
   const form = new FormData()
   if ('source' in source) {
@@ -45,7 +51,6 @@ export function createTask(source: File | LibraryAsset, sourceLanguage: string, 
   form.append('eraseProvider', 'volcengine-cloud-v1')
   return http.upload<Job[]>(base + '/batch', form)
 }
-export const getTask = (id: string) => http.get<LabTask>(base + '/tasks/' + id)
 export const getPreview = (id: string, layer: Layer) =>
   http.getBlob(base + '/tasks/' + id + '/preview', { layer })
 
@@ -53,5 +58,3 @@ export const diagnoseTask = (id: string) => http.get<{ detail: string }>(base + 
 export const getCover = (id: string) => http.getBlob(base + '/tasks/' + id + '/preview', { cover: true })
 export const removeTask = (id: string) => http.delete<boolean>(base + '/tasks/' + id)
 export const resumeTask = (id: string) => http.post<boolean>(base + '/tasks/' + id + '/resume')
-
-export const getPlayback = (id: string) => http.get<{ url: string }>(base + '/tasks/' + id + '/playback')

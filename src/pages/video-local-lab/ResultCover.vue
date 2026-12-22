@@ -7,14 +7,14 @@
   </button>
 </template>
 <script setup lang="ts">
-import { ref, onBeforeUnmount, onMounted } from 'vue'
+import { ref, onBeforeUnmount, watch } from 'vue'
 import { PlayCircleOutlined } from '@ant-design/icons-vue'
-import { getCover, getPlayback } from './api'
+import { getCover, playbackUrl, type Job } from './api'
 
-const props = defineProps<{ id: string; language: string; duration?: number }>()
+const props = defineProps<{ job: Job; language: string; duration?: number }>()
 const emit = defineEmits<{ play: [] }>()
 const cover = ref(''), seconds = ref(props.duration || 0)
-let disposed = false
+
 function clear() {
   if (cover.value.startsWith('blob:')) URL.revokeObjectURL(cover.value)
   cover.value = ''
@@ -24,16 +24,18 @@ function paintThumb(event: Event) {
   if (Number.isFinite(video.duration)) seconds.value = video.duration
   if (video.duration > 0.1) video.currentTime = 0.1
 }
-onMounted(async () => {
+watch(() => props.job, async (job, _, onCleanup) => {
+  let disposed = false
+  onCleanup(() => { disposed = true })
+  clear()
+  cover.value = playbackUrl(job) || ''
+  if (cover.value) return
   try {
-    const { url } = await getPlayback(props.id)
-    if (disposed) return
-    if (url) { cover.value = url; return }
-    const data = await getCover(props.id)
+    const data = await getCover(job.id)
     if (!disposed) cover.value = URL.createObjectURL(data)
   } catch { /* 旧视频无法截取封面时仍可点击播放完整视频。 */ }
-})
-onBeforeUnmount(() => { disposed = true; clear() })
+}, { immediate: true })
+onBeforeUnmount(clear)
 </script>
 <style scoped lang="scss">
 .translation__cover {

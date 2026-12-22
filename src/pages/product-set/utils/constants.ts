@@ -15,7 +15,7 @@ export const DETAIL_STATUS_FAILED = 30;
 
 export const MIN_TOTAL_IMAGES = 1;
 export const MAX_TOTAL_IMAGES = 20;
-export const PAGE_SIZE = 20;
+export const PAGE_SIZE = 10;
 export const POLL_INTERVAL = 15000;
 
 

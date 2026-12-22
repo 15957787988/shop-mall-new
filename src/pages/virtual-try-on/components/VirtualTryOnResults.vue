@@ -68,7 +68,7 @@
         </div>
       </article>
     </div>
-    <ResultPagination :current="page" :total="total" :page-size="12" :loading="loading" @change="load" />
+    <ResultPagination :current="page" :total="total" :page-size="PAGE_SIZE" :loading="loading" @change="load" />
     <Modal
       :open="!!preview"
       :footer="null"
@@ -100,6 +100,7 @@
   </section>
 </template>
 <script setup lang="ts">
+import { isPendingImage as pending, refreshPendingImages } from '@/lib/creation/image-task-updates'
 import StudioWorkDate from '@/components/studio/StudioWorkDate.vue'
 import GenerationLoading from '@/components/ui/GenerationLoading.vue'
 import CreationDemo from '@/components/CreationDemo.vue'
@@ -109,7 +110,7 @@ import { Alert, Button, Modal } from 'ant-design-vue'
 import { DeleteOutlined, DownloadOutlined, FolderOpenOutlined, PictureOutlined, PlayCircleOutlined, WarningOutlined } from '@ant-design/icons-vue'
 import { useAuth } from '@/composables/useAuth'
 import { useToast } from '@/composables/useToast'
-import { deleteStudioWork, downloadStudioFile, getStudioWork, pageStudioWorks, studioFileName, type StudioKind, type StudioWork } from '@/pages/virtual-try-on/api'
+import { deleteStudioWork, downloadStudioFile, PAGE_SIZE, pageStudioWorks, studioFileName, type StudioKind, type StudioWork } from '@/pages/virtual-try-on/api'
 import StudioParams from '@/components/studio/StudioParams.vue'
 import StudioReferences from '@/components/studio/StudioReferences.vue'
 
@@ -128,7 +129,6 @@ const preview = ref<StudioWork>()
 const downloading = ref<number>()
 let version = 0
 let timer: ReturnType<typeof setTimeout> | undefined
-const pending = (work: StudioWork) => work.status !== 20 && work.status !== 30
 const src = (work: StudioWork) => kind === 'video' ? work.videoUrl || '' : work.picUrl || ''
 function schedule() {
   clearTimeout(timer)
@@ -138,9 +138,9 @@ function schedule() {
 async function poll() {
   const token = version
   try {
-    const updates = await Promise.all(works.value.filter(pending).map(work => getStudioWork(kind, work.id)))
+    const updated = await refreshPendingImages(works.value, ids => pageStudioWorks(page.value, ids))
     if (token !== version) return
-    for (const item of updates) if (item) works.value = works.value.map(work => work.id === item.id ? item : work)
+    works.value = updated
     error.value = ''
     schedule()
   } catch {
@@ -154,9 +154,9 @@ async function load(no = 1) {
   if (!isLoggedIn.value) { works.value = []; total.value = 0; loading.value = false; return }
   loading.value = true
   try {
-    const result = await pageStudioWorks(kind, no, 12, toolCode)
+    const result = await pageStudioWorks(no)
     if (token !== version) return
-    const lastPage = Math.max(1, Math.ceil(result.total / 12))
+    const lastPage = Math.max(1, Math.ceil(result.total / PAGE_SIZE))
     if (no > lastPage) { await load(lastPage); return }
     works.value = result.list || []
     total.value = result.total || 0
@@ -236,7 +236,7 @@ onBeforeUnmount(() => { version++; clearTimeout(timer) })
   }
   &__grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: var(--creation-item-gap);
   }
   &__pages {
@@ -330,6 +330,9 @@ onBeforeUnmount(() => { version++; clearTimeout(timer) })
       cursor: default;
     }
   }
+}
+@media (max-width: 1024px) {
+  .results-gallery__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 540px) {
   .results-gallery__grid {
