@@ -4,7 +4,8 @@ import {
   promptPath,
   publicPages,
   siteOrigin,
-  translationGuideLinks,
+  translationPath,
+  screenTextPath,
   translationGuidePath,
 } from '../src/lib/sitePages'
 import {
@@ -13,8 +14,10 @@ import {
   costExample,
   sampleNote,
   toolComparison,
+  screenWorkflow,
 } from '../src/pages/video-translation-guide/content'
 import { example, productPrompts } from '../src/pages/product-prompts/templates'
+import { screenExamples, voiceExamples } from '../src/lib/translationMedia'
 
 const paths = Object.keys(publicPages)
 
@@ -61,9 +64,31 @@ function renderTranslationGuide() {
     )}${notes.join('')}`
   })
   return (
+    `<section><h2 id="screen-workflow">${escapeHtml(screenWorkflow.heading)}</h2><p>${escapeHtml(
+      screenWorkflow.summary
+    )}</p><ol>${screenWorkflow.steps
+      .map((step) => `<li>${escapeHtml(step)}</li>`)
+      .join('')}</ol><p>${escapeHtml(
+      screenWorkflow.caution
+    )}</p><a href="${screenTextPath}">打开视频画面文字翻译</a></section>` +
     modes.join('') +
     table +
     cases.join('') +
+    [translationPath, screenTextPath]
+      .map(
+        (tool, index) =>
+          `<section><h2 id="${index === 0 ? 'voice-faq' : 'screen-faq'}">${escapeHtml(
+            publicPages[tool].heading || ''
+          )}使用指南</h2>` +
+          (publicPages[tool].guide || [])
+            .map(
+              ({ question, answer }) =>
+                `<h3>${escapeHtml(question)}</h3><p>${escapeHtml(answer)}</p>`
+            )
+            .join('') +
+          `<a href="${tool}">打开${escapeHtml(publicPages[tool].heading || '')}</a></section>`
+      )
+      .join('') +
     `<p>${escapeHtml(sampleNote)}</p><h2 id="billing">${escapeHtml(
       costExample.heading
     )}</h2><p>${escapeHtml(costExample.text)}</p>`
@@ -73,18 +98,25 @@ function renderTranslationGuide() {
 function renderPage(html: string, path: string) {
   const { title, canonical, description, structuredData } = pageMetadata(path)
   const page = publicPages[path]
-  const guide =
-    path === translationGuidePath
-      ? renderTranslationGuide()
-      : (page.guide || [])
-          .map(
-            ({ question, answer }) => `<h2>${escapeHtml(question)}</h2><p>${escapeHtml(answer)}</p>`
-          )
-          .join('')
+  const samples =
+    path === translationPath ? voiceExamples : path === screenTextPath ? screenExamples : []
+  const sampleVideos = samples.length
+    ? `<section aria-label="翻译前后样片">${samples
+        .map(
+          (video) =>
+            `<figure><video src="${escapeHtml(video.url)}" aria-label="${escapeHtml(
+              video.name
+            )}" controls playsinline preload="metadata"></video><figcaption>${escapeHtml(
+              video.name
+            )}</figcaption></figure>`
+        )
+        .join('')}</section>`
+    : ''
+  const guide = path === translationGuidePath ? renderTranslationGuide() : ''
   const guideLinks = page.guide
-    ? `<p>${translationGuideLinks
-        .map(({ href, label }) => `<a href="${href}">${escapeHtml(label)}</a>`)
-        .join(' · ')}</p>`
+    ? `<p><a href="${translationGuidePath}${
+        path === translationPath ? '#voice-faq' : '#screen-faq'
+      }">使用指南</a></p>`
     : ''
   const examples =
     path === promptPath
@@ -117,7 +149,7 @@ function renderPage(html: string, path: string) {
         page.heading || page.title
       )}</h1><p>${escapeHtml(
         description
-      )}</p>${guideLinks}${guide}${examples}<nav>${links}</nav></main></div>`
+      )}</p>${sampleVideos}${guideLinks}${guide}${examples}<nav>${links}</nav></main></div>`
     )
 }
 

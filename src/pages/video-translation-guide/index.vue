@@ -6,6 +6,15 @@
         <h1>{{ page.heading }}</h1>
         <p>{{ page.description }}</p>
       </header>
+      <section class="example" aria-labelledby="screen-workflow">
+        <h2 id="screen-workflow">{{ screenWorkflow.heading }}</h2>
+        <p>{{ screenWorkflow.summary }}</p>
+        <ol>
+          <li v-for="step in screenWorkflow.steps" :key="step">{{ step }}</li>
+        </ol>
+        <p>{{ screenWorkflow.caution }}</p>
+        <router-link :to="screenTextPath">打开视频画面文字翻译 <ArrowRightOutlined /></router-link>
+      </section>
       <section aria-label="根据素材选择工具">
         <div v-for="choice in choices" :key="choice.goal" class="choice">
           <div>
@@ -121,7 +130,14 @@ import { ArrowRightOutlined, AimOutlined } from '@ant-design/icons-vue'
 import PageContainer from '@/components/ui/PageContainer.vue'
 import { publicPages, screenTextPath, translationGuidePath, translationPath } from '@/lib/sitePages'
 import { estimateMilliPoints } from '@/lib/translationMedia'
-import { choices, comparisons, costExample, sampleNote, toolComparison } from './content'
+import {
+  choices,
+  comparisons,
+  costExample,
+  sampleNote,
+  toolComparison,
+  screenWorkflow,
+} from './content'
 
 const faqTools = [
   { path: translationPath, id: 'voice-faq' },
@@ -144,7 +160,8 @@ watchPostEffect(() => {
     route.hash === '#billing' ||
     route.hash === '#comparison' ||
     route.hash === '#voice-faq' ||
-    route.hash === '#screen-faq'
+    route.hash === '#screen-faq' ||
+    route.hash === '#screen-workflow'
   ) {
     document.getElementById(route.hash.slice(1))?.scrollIntoView()
   }

@@ -49,13 +49,25 @@ async function checkPage(path, heading, topics) {
   // 只统计正文，防止误把导航、元数据或脚本中的关键词当成答案。
   const article = body.split('<nav>')[0]
   const content = article.replace(/<[^>]+>/g, ' ')
-  for (const term of ['电商工作室', ...topics]) {
-    assert.ok(content.includes(term), path + ' 正文缺少 ' + term)
+  assert.ok(content.includes('电商工作室'))
+  const answerContent =
+    path === guide
+      ? content
+      : (await read(guide))
+          .split('<body>')[1]
+          .split('<nav>')[0]
+          .replace(/<[^>]+>/g, ' ')
+  for (const term of topics) {
+    assert.ok(answerContent.includes(term), path + ' 正文缺少 ' + term)
   }
   for (const related of [translation, screenText, guide]) {
     if (path !== related) assert.ok(body.includes('href="' + related + '"'))
   }
   if (path === guide) {
+    for (const term of ['没有口播', 'OCR 识别', '原字擦除', '译文回填', '无需准备配音稿']) {
+      assert.ok(content.includes(term), '画面文字流程缺少 ' + term)
+    }
+    assert.ok(article.includes('id="screen-workflow"'))
     const table = article.match(/<table[^>]*>([\s\S]*?)<\/table>/)?.[1] || ''
     for (const anchor of ['comparison', 'billing']) {
       assert.ok(article.includes('<h2 id="' + anchor + '">'), '缺少指南锚点 ' + anchor)
@@ -82,12 +94,14 @@ async function checkPage(path, heading, topics) {
       [translation, screenText].map((tool) => origin + tool + '#app')
     )
   } else {
-    for (const anchor of ['comparison', 'billing']) {
-      assert.ok(
-        article.includes('href="' + guide + '#' + anchor + '"'),
-        '正文缺少指南链接 ' + anchor
-      )
-    }
+    assert.doesNotMatch(article, /<h[23][ >]/, '工具页不应包含长问答')
+    const anchor = path === translation ? 'voice-faq' : 'screen-faq'
+    assert.ok(article.includes('href="' + guide + '#' + anchor + '">使用指南</a>'))
+    const guideHtml = await read(guide)
+    const section =
+      guideHtml.match(new RegExp('<section><h2 id="' + anchor + '">[\\s\\S]*?</section>'))?.[0] ||
+      ''
+    assert.equal((section.match(/<h3>/g) || []).length, path === translation ? 7 : 5)
     assert.equal(schema['@id'], url + '#app')
     assert.equal(schema.subjectOf.url, origin + guide)
   }
