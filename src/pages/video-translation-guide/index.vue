@@ -73,6 +73,16 @@
           </div>
         </div>
       </section>
+      <section v-for="tool in faqTools" :key="tool.path" class="example" :aria-labelledby="tool.id">
+        <h2 :id="tool.id">{{ publicPages[tool.path].heading }}使用指南</h2>
+        <div v-for="item in publicPages[tool.path].guide" :key="item.question" class="faq-answer">
+          <h3>{{ item.question }}</h3>
+          <p>{{ item.answer }}</p>
+        </div>
+        <router-link :to="tool.path"
+          >打开{{ publicPages[tool.path].heading }} <ArrowRightOutlined
+        /></router-link>
+      </section>
       <p class="note">{{ sampleNote }}</p>
       <h2 id="billing">{{ costExample.heading }}</h2>
       <p>{{ costExample.text }}</p>
@@ -109,10 +119,14 @@ import { useRoute } from 'vue-router'
 import { Button, InputNumber } from 'ant-design-vue'
 import { ArrowRightOutlined, AimOutlined } from '@ant-design/icons-vue'
 import PageContainer from '@/components/ui/PageContainer.vue'
-import { publicPages, translationGuidePath, translationPath } from '@/lib/sitePages'
+import { publicPages, screenTextPath, translationGuidePath, translationPath } from '@/lib/sitePages'
 import { estimateMilliPoints } from '@/lib/translationMedia'
 import { choices, comparisons, costExample, sampleNote, toolComparison } from './content'
 
+const faqTools = [
+  { path: translationPath, id: 'voice-faq' },
+  { path: screenTextPath, id: 'screen-faq' },
+]
 const page = publicPages[translationGuidePath]
 const seconds = ref<number | undefined>(30)
 const rate = ref<number>()
@@ -126,7 +140,12 @@ const milliPoints = computed(() => {
 
 const route = useRoute()
 watchPostEffect(() => {
-  if (route.hash === '#billing' || route.hash === '#comparison') {
+  if (
+    route.hash === '#billing' ||
+    route.hash === '#comparison' ||
+    route.hash === '#voice-faq' ||
+    route.hash === '#screen-faq'
+  ) {
     document.getElementById(route.hash.slice(1))?.scrollIntoView()
   }
 })
@@ -198,6 +217,13 @@ function seekBoth(event: MouseEvent, seconds: number) {
     }
     p {
       margin: 0;
+    }
+  }
+  .faq-answer {
+    margin-top: 20px;
+    h3 {
+      font-size: 16px;
+      margin-bottom: 6px;
     }
   }
   .tool-comparison,
