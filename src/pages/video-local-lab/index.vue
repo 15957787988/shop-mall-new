@@ -45,7 +45,9 @@
         </div>
         <footer class="translation__footer">
           <Alert v-if="error" type="error" show-icon closable :message="error" @close="error = ''" />
-          <Alert v-if="notice" type="info" show-icon :message="notice" />
+          <Alert v-if="notice" type="info" show-icon :message="notice">
+            <template v-if="configFailed" #action><Button type="link" @click="loadConfig">重新加载配置</Button></template>
+          </Alert>
           <Button block type="primary" size="large" :disabled="!enabled || !inputs.length || !targets.length || busy"
             :loading="busy" @click="submit">{{ busy ? '正在提交' : '开始翻译' }}<template v-if="estimate !== undefined">（{{ estimate }} 积分）</template></Button>
           <small v-if="pointsPerSecond > 0" aria-live="polite">
@@ -165,9 +167,52 @@ const format = computed(() => limits.value.extension.slice(1).toUpperCase())
 const acceptedTypes = computed(() => [limits.value.extension, 'video/' + limits.value.extension.slice(1)])
 const maxMB = computed(() => limits.value.maxBytes / 1024 ** 2)
 const targets = ref(['en'])
-const defaults = [
-  { label: '东亚', options: [{ value: 'zh', label: '简体中文' }] },
-  { label: '欧洲', options: [{ value: 'en', label: '英语' }] },
+// 与服务端 LabLanguages.GROUPS 保持一致，访客无需读取受保护的服务配置。
+const defaults: LanguageGroup[] = [
+  { label: '东亚', options: [
+    { value: 'zh', label: '简体中文' },
+    { value: 'zh-Hant', label: '繁体中文' },
+    { value: 'ja', label: '日语' },
+    { value: 'ko', label: '韩语' },
+  ] },
+  { label: '东南亚', options: [
+    { value: 'th', label: '泰语' },
+    { value: 'vi', label: '越南语' },
+    { value: 'id', label: '印度尼西亚语' },
+    { value: 'ms', label: '马来语' },
+    { value: 'tl', label: '菲律宾语' },
+  ] },
+  { label: '欧美', options: [
+    { value: 'en', label: '英语' },
+    { value: 'fr', label: '法语' },
+    { value: 'de', label: '德语' },
+    { value: 'es', label: '西班牙语' },
+    { value: 'pt', label: '葡萄牙语' },
+    { value: 'it', label: '意大利语' },
+    { value: 'nl', label: '荷兰语' },
+  ] },
+  { label: '东欧等', options: [
+    { value: 'ru', label: '俄语' },
+    { value: 'uk', label: '乌克兰语' },
+    { value: 'pl', label: '波兰语' },
+    { value: 'ro', label: '罗马尼亚语' },
+    { value: 'hu', label: '匈牙利语' },
+    { value: 'cs', label: '捷克语' },
+    { value: 'hr', label: '克罗地亚语' },
+    { value: 'el', label: '希腊语' },
+  ] },
+  { label: '北欧', options: [
+    { value: 'sv', label: '瑞典语' },
+    { value: 'da', label: '丹麦语' },
+    { value: 'nb', label: '挪威语' },
+    { value: 'fi', label: '芬兰语' },
+  ] },
+  { label: '其他', options: [
+    { value: 'ar', label: '阿拉伯语' },
+    { value: 'he', label: '希伯来语' },
+    { value: 'tr', label: '土耳其语' },
+    { value: 'hi', label: '印地语' },
+  ] },
 ]
 const groups = ref<LanguageGroup[]>(defaults)
 const sourceOptions = ref([
@@ -399,8 +444,8 @@ async function refresh(activeOnly = false) {
     pollFailed.value = false
   } catch { if (current === pollVersion) pollFailed.value = true }
   finally {
-    if (current === pollVersion && (pollFailed.value || items.value.some(row => processing(row.job))))
-      timer = setTimeout(() => void refresh(activeOnly || !pollFailed.value), 5000)
+    if (current === pollVersion && items.value.some(row => processing(row.job)))
+      timer = setTimeout(() => void refresh(true), 5000)
   }
 }
 async function changeTask(row: Item, change: (id: string) => Promise<boolean>) {
@@ -465,15 +510,20 @@ function dispose() {
   page.value = 1
   pollFailed.value = busy.value = enabled.value = sourceOpen.value = false
 }
-watch([isLoggedIn,sessionVersion,() => userInfo.value?.id], async () => {
+const configFailed = ref(false)
+watch([isLoggedIn,sessionVersion,() => userInfo.value?.id], () => {
   dispose()
+  void loadConfig()
+}, { immediate: true })
+async function loadConfig() {
+  configFailed.value = false
   const current = version
-  notice.value = '请先登录后使用视频翻译。'
+  notice.value = isLoggedIn.value ? '' : '请先登录后使用视频翻译。'
   if (!isLoggedIn.value) return
   try {
     const result = await config()
     if (current !== version) return
-    groups.value = result.languageGroups || defaults
+    groups.value = result.languageGroups?.length ? result.languageGroups : defaults
     if (result.sourceLanguages?.length) sourceOptions.value = result.sourceLanguages
     if (result.limits) limits.value = result.limits
     pointsPerSecond.value = Number(result.pointsPerSecond)
@@ -487,8 +537,12 @@ watch([isLoggedIn,sessionVersion,() => userInfo.value?.id], async () => {
       : !result.seedXConfigured ? '请在 Java 服务端配置豆包语音 VOLCENGINE_SPEECH_API_KEY 并重启'
       : '请检查视频翻译服务配置和 MediaKit 授权'
     if (result.enabled) await refresh()
-  } catch { if (current === version) notice.value = '视频翻译配置加载失败' }
-}, { immediate: true })
+  } catch {
+    if (current !== version) return
+    configFailed.value = true
+    notice.value = '视频翻译配置加载失败'
+  }
+}
 onBeforeUnmount(dispose)
 </script>
 <style scoped lang="scss">

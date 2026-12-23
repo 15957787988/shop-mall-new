@@ -116,6 +116,7 @@
         />
         <p v-if="previewError" class="audio-error" role="status">{{ previewError }}</p>
         <p v-if="isLoggedIn && error" class="audio-error" role="alert">{{ error }}</p>
+        <Button v-if="isLoggedIn && configFailed" @click="loadAudioConfig">重新加载音乐配置</Button>
         <p v-if="config && !config.ready" class="audio-notice" role="status">
           {{ config.message }}
         </p>
@@ -137,13 +138,14 @@
       </form>
       <section class="audio-results" aria-labelledby="audio-results-title">
         <header><h2 id="audio-results-title">我的音乐</h2></header>
+        <Button v-if="isLoggedIn && historyFailed" :loading="loading" @click="load">重新加载音乐作品</Button>
         <div v-if="!isLoggedIn" class="audio-empty">
           <SoundOutlined />
           <h3>下一首作品，来自你的歌词。</h3>
           <p>登录后开始创作，作品会保存在这里。</p>
           <Button @click="openLogin()">登录账号</Button>
         </div>
-        <div v-else-if="!tasks.length" class="audio-empty">
+        <div v-else-if="!tasks.length && !historyFailed" class="audio-empty">
           <div class="audio-wave" aria-hidden="true"><i v-for="n in 15" :key="n" /></div>
           <h3>音乐，等待你的第一句。</h3>
           <p>{{ loading ? '正在读取作品…' : '填写歌词，创作你的第一首音乐。' }}</p>
@@ -164,10 +166,10 @@
             >
               <img
                 v-if="coverUrl(task.music[0])"
-                :src="coverUrl(task.music[0])"
+                :src="cosThumbnail(coverUrl(task.music[0]))"
                 :alt="`${task.music[0].title || '音乐作品'}封面`"
                 loading="lazy"
-                @error="onCoverError"
+                @error="markCoverFailed(coverUrl(task.music[0]))"
               />
               <SoundOutlined v-else aria-label="暂无封面" />
               <span class="audio-task__play"><PlayCircleFilled /></span>
@@ -279,6 +281,7 @@
   </div>
 </template>
 <script setup lang="ts">
+import { cosThumbnail } from '@/lib/image-assets'
 import { onBeforeUnmount, onMounted, ref, watch, nextTick, computed } from 'vue'
 import { ApiError } from '@/types/api'
 import { Button, Modal, Popconfirm } from 'ant-design-vue'
@@ -486,6 +489,8 @@ const stateLabel = (state: string) =>
     GENERATING: '提交生成',
     GENERATION_PENDING: '生成中',
   }[state] || '处理中')
+const historyFailed = ref(false)
+const configFailed = ref(false)
 async function load() {
   if (loading.value || disposed || !isLoggedIn.value) return
   const current = version
@@ -493,10 +498,12 @@ async function load() {
   loading.value = true
   try {
     const result = await getAudioTasks()
-    if (!disposed && current === version) tasks.value = result
-  } catch (e) {
-    if (!disposed && current === version)
-      error.value = e instanceof Error ? e.message : '作品读取失败'
+    if (!disposed && current === version) {
+      tasks.value = result
+      historyFailed.value = false
+    }
+  } catch {
+    if (!disposed && current === version) historyFailed.value = true
   } finally {
     if (current === version) loading.value = false
     const hasPending = tasks.value.some(
@@ -560,24 +567,25 @@ watch(
     pending.value = undefined
     error.value = ''
     resultsError.value = ''
+    historyFailed.value = false
     restorePending()
     void load()
   }
 )
 async function loadAudioConfig() {
+  configFailed.value = false
   const session = sessionVersion.value
   if (!isLoggedIn.value) { config.value = undefined; return }
   try {
     const result = await getAudioConfig()
     if (disposed || !isLoggedIn.value || session !== sessionVersion.value) return
     config.value = result
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : '配置读取失败'
+  } catch {
+    if (!disposed && isLoggedIn.value && session === sessionVersion.value) configFailed.value = true
   }
-  void load()
 }
-watch(isLoggedIn, () => { error.value = ''; void loadAudioConfig() })
-onMounted(() => { if (isLoggedIn.value) restorePending(); void loadAudioConfig() })
+watch([isLoggedIn, sessionVersion], () => { void loadAudioConfig() })
+onMounted(() => { if (isLoggedIn.value) restorePending(); void loadAudioConfig(); void load() })
 onBeforeUnmount(() => {
   closePlayer()
   previewAudio.value?.pause()

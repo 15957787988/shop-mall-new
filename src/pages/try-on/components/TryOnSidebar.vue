@@ -41,7 +41,7 @@
                 class="tryon-sidebar__model-checkbox"
                 @click.prevent
               />
-              <img :src="model.avatar" :alt="model.name" />
+              <img :src="cosThumbnail(model.avatar)" :alt="model.name" />
             </button>
           </div>
         </div>
@@ -114,6 +114,7 @@
 </template>
 
 <script setup lang="ts">
+import { cosThumbnail } from '@/lib/image-assets'
 import { reactive, computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { Button, Checkbox, Input, Spin } from 'ant-design-vue'
 import { PlusOutlined } from '@ant-design/icons-vue'

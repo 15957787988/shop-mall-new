@@ -14,7 +14,7 @@
           <div class="hist__media" :aria-busy="isPending(item)">
             <Image
               v-if="kind === 'image' && mediaUrl(item)"
-              :src="mediaUrl(item)"
+              :src="cosThumbnail(mediaUrl(item))" :preview="{ src: mediaUrl(item) }"
               :alt="item.creationLabel || '生成图片'"
             />
             <button
@@ -25,7 +25,7 @@
             >
               <img
                 v-if="poster(item) && !brokenPosters[item.id]"
-                :src="poster(item)"
+                :src="cosThumbnail(poster(item))"
                 alt=""
                 @error="brokenPosters[item.id] = true"
               />
@@ -85,6 +85,7 @@
 </template>
 
 <script setup lang="ts">
+import { cosThumbnail } from '@/lib/image-assets'
 import GenerationLoading from '@/components/ui/GenerationLoading.vue'
 import AutoLoadMore from '@/components/ui/AutoLoadMore.vue'
 import { reactive, ref, watch } from 'vue'

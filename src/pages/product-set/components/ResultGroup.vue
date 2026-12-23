@@ -48,7 +48,7 @@
       <Image
         v-for="(url, index) in previewList"
         :key="index"
-        :src="url"
+        src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" :preview="{ src: url }"
         :style="{ display: 'none' }"
       />
     </ImagePreviewGroup>
@@ -153,16 +153,17 @@ function handleRemoveImage(image: SaleorImageItem) {
   })
 }
 
-function handleDownloadImage(image: SaleorImageItem) {
+async function handleDownloadImage(image: SaleorImageItem) {
   if (!image.picUrl) return
-  const a = document.createElement('a')
-  a.href = image.picUrl
-  a.download = `${image.label || 'image'}.jpg`
-  a.target = '_blank'
-  a.rel = 'noopener noreferrer'
-  document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
+  try {
+    const response = await fetch(image.picUrl, { cache: 'no-store' })
+    if (!response.ok) throw new Error('下载失败')
+    const blob = await response.blob()
+    const extension = blob.type.split('/')[1] || 'jpg'
+    downloadBlob(blob, `${image.label || 'image'}.${extension}`)
+  } catch {
+    window.open(image.picUrl, '_blank', 'noopener,noreferrer')
+  }
 }
 </script>
 

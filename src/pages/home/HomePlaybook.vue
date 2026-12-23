@@ -9,6 +9,7 @@
         </h2>
       </div>
       <div class="playbook-filters">
+        <Button v-if="filtersFailed" @click="loadFilters">重新加载筛选项</Button>
         <div class="playbook-tags" role="tablist" aria-label="素材标签">
           <button
             type="button"
@@ -79,6 +80,10 @@
       <p>正在加载素材库…</p>
     </div>
 
+    <div v-else-if="itemsFailed" class="playbook-state">
+      <p>素材库加载失败</p>
+      <Button @click="loadItems">重新加载</Button>
+    </div>
     <div v-else-if="!items.length" class="playbook-state">
       <VideoCameraOutlined />
       <h3>暂无匹配的素材</h3>
@@ -100,7 +105,7 @@
           <div class="playbook-card__media">
             <img
               v-if="item.coverUrl && !brokenCovers[item.id]"
-              :src="item.coverUrl"
+              :src="cosThumbnail(item.coverUrl)"
               :alt="item.title"
               loading="lazy"
               referrerpolicy="no-referrer"
@@ -409,6 +414,7 @@
 </template>
 
 <script setup lang="ts">
+import { cosThumbnail } from '@/lib/image-assets'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Button, Input, Modal, Pagination, Select, Spin } from 'ant-design-vue'
@@ -446,6 +452,10 @@ const pageSize = 12
 const pageNo = ref(1)
 const total = ref(0)
 const loading = ref(false)
+const itemsFailed = ref(false)
+const filtersFailed = ref(false)
+let itemsRequest = 0
+let filtersRequest = 0
 const items = ref<PlaybookMaterialItem[]>([])
 const activeItem = ref<PlaybookMaterialItem>()
 const detailData = ref<PlaybookMaterialDetail>()
@@ -573,13 +583,15 @@ const durationOptions = computed(() =>
 )
 
 async function loadFilters() {
+  const request = ++filtersRequest
+  filtersFailed.value = false
   try {
     const res = await getPlaybookFilters({
       tag: selectedTag.value || undefined,
       category1: selectedCategory1.value || undefined,
       category2: selectedCategory2.value || undefined,
     })
-    if (res) {
+    if (res && request === filtersRequest) {
       filters.value = {
         tags: res.tags?.length ? res.tags : ['挂车短视频', '短引直视频'],
         category1List: res.category1List ?? [],
@@ -590,11 +602,13 @@ async function loadFilters() {
       }
     }
   } catch {
-    // 筛选维度的异常不阻塞列表展示
+    if (request === filtersRequest) filtersFailed.value = true
   }
 }
 
 async function loadItems() {
+  const request = ++itemsRequest
+  itemsFailed.value = false
   loading.value = true
   try {
     const res = await getPlaybookItems({
@@ -607,13 +621,13 @@ async function loadItems() {
       pageNo: pageNo.value,
       pageSize,
     })
+    if (request !== itemsRequest) return
     items.value = res?.list ?? []
     total.value = res?.total ?? 0
   } catch {
-    items.value = []
-    total.value = 0
+    if (request === itemsRequest) itemsFailed.value = true
   } finally {
-    loading.value = false
+    if (request === itemsRequest) loading.value = false
   }
 }
 

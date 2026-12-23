@@ -41,7 +41,7 @@
                 preload="metadata"
                 @loadedmetadata="showVideoCover"
               />
-              <img v-else :src="coverUrl(tool)" alt="" loading="lazy" /><span>{{
+              <img v-else :src="cosThumbnail(coverUrl(tool))" alt="" loading="lazy" /><span>{{
                 translationPreviews[tool.code] ? '中文原视频' : '素材'
               }}</span>
             </div>
@@ -55,7 +55,7 @@
                 preload="metadata"
                 @loadedmetadata="showVideoCover"
               />
-              <img v-else :src="coverUrl(tool)" alt="" loading="lazy" />
+              <img v-else :src="cosThumbnail(coverUrl(tool))" alt="" loading="lazy" />
               <PlayCircleOutlined v-if="tool.media === '视频'" class="tool-card__play" />
               <span>{{
                 translationPreviews[tool.code]
@@ -77,7 +77,7 @@
               preload="metadata"
               @loadedmetadata="showVideoCover"
             />
-            <img v-else :src="coverUrl(tool)" alt="" loading="lazy" />
+            <img v-else :src="cosThumbnail(coverUrl(tool))" alt="" loading="lazy" />
             <span class="tool-card__icon"><component :is="icons[tool.icon]" /></span>
             <span class="tool-card__media">{{ tool.media }}创作</span>
           </div>
@@ -92,7 +92,7 @@
 </template>
 <script setup lang="ts">
 import { screenExamples, voiceExamples } from '@/lib/translationMedia'
-import { imageAssetUrl } from '@/lib/image-assets'
+import { cosThumbnail, imageAssetUrl } from '@/lib/image-assets'
 import { computed, ref, type Component } from 'vue'
 import {
   AppstoreOutlined,

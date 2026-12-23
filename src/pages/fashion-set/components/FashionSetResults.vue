@@ -33,7 +33,7 @@
         <div class="fashion-group__grid">
           <div v-for="(url, index) in group.originals" :key="url" class="fashion-image">
             <button type="button" class="fashion-image__media" @click="openOriginal(group, index)">
-              <img :src="url" alt="商品原图" loading="lazy" />
+              <img :src="cosThumbnail(url)" alt="商品原图" loading="lazy" />
               <span class="fashion-image__label"
                 >原图{{ group.originals.length > 1 ? ` ${index + 1}` : '' }}</span
               >
@@ -50,7 +50,7 @@
               <span v-if="pending(work)" class="fashion-image__placeholder"><GenerationLoading /></span>
               <img
                 v-else-if="work.picUrl"
-                :src="work.picUrl"
+                :src="cosThumbnail(work.picUrl)"
                 :alt="work.creationLabel || '生成图片'"
                 loading="lazy"
               />
@@ -107,7 +107,7 @@
       <Image
         v-for="(url, index) in previewUrls"
         :key="`${index}-${url}`"
-        :src="url"
+        src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" :preview="{ src: url }"
         class="fashion-preview-source"
       />
     </ImagePreviewGroup>
@@ -115,6 +115,7 @@
 </template>
 
 <script setup lang="ts">
+import { cosThumbnail } from '@/lib/image-assets'
 import { isPendingImage as pending, refreshPendingImages } from '@/lib/creation/image-task-updates'
 import GenerationLoading from '@/components/ui/GenerationLoading.vue'
 import CreationDemo from '@/components/CreationDemo.vue'

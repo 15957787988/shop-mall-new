@@ -12,7 +12,7 @@
               placeholder="加载模型…"
               class="studio__control"
             />
-            <p v-if="isLoggedIn && modelsError" class="studio__error">{{ modelsError }}</p>
+            <p v-if="isLoggedIn && modelsError" class="studio__error">{{ modelsError }} <button type="button" @click="loadModels">重试</button></p>
             <p v-else-if="!modelsLoading && !models.length" class="studio__hint">暂无可用模型</p>
           </section>
 
@@ -100,6 +100,9 @@
           <span class="studio__result-count">{{ total }} 个作品</span>
         </header> -->
         <div v-if="listLoading && !works.length" class="studio__empty">加载中…</div>
+        <div v-else-if="isLoggedIn && pageFailed && !works.length" class="studio__empty">
+          <button type="button" @click="fetchPage(true)">重新加载作品</button>
+        </div>
         <CreationStarter v-else-if="!works.length" kind="image" @use-prompt="useExamplePrompt" />
         <div v-if="works.length" class="studio__gallery-grid">
           <article v-for="item in works" :key="item.id" class="studio__card">
@@ -112,7 +115,7 @@
                   aria-label="查看"
                   @click="openPreview(item)"
                 >
-                  <img :src="imageSrc(item)" alt="生成结果" />
+                  <img :src="cosThumbnail(imageSrc(item))" alt="生成结果" />
                 </button>
                 <span v-else-if="isPending(item)" class="studio__media-wait">进行中</span>
                 <span v-else class="studio__media-wait">{{
@@ -182,6 +185,7 @@
 </template>
 
 <script setup lang="ts">
+import { cosThumbnail } from '@/lib/image-assets'
 import StudioPromptDetails from '@/components/studio/StudioPromptDetails.vue'
 import ReferencePrompt from '@/components/studio/ReferencePrompt.vue'
 import CreationStarter from '@/components/studio/CreationStarter.vue'
@@ -218,6 +222,7 @@ const { addToast } = useToast()
 
 const models = ref<CommonAiModelItem[]>([])
 const modelsLoading = ref(true)
+const pageFailed = ref(false)
 const modelsError = ref('')
 const modelId = ref<number>()
 const route = useRoute()
@@ -382,6 +387,7 @@ async function fetchPage(reset: boolean) {
   try {
     const page = await pageStudioWorks('image', nextPage, 10, 'image')
     if (seq !== pageSeq) return
+    pageFailed.value = false
     const list = page.list ?? []
     works.value = reset ? list : works.value.concat(list)
     total.value = list.length ? page.total ?? works.value.length : works.value.length
@@ -389,6 +395,7 @@ async function fetchPage(reset: boolean) {
     schedulePoll()
   } catch (error: unknown) {
     if (seq !== pageSeq) return
+    pageFailed.value = true
     const msg = error instanceof Error ? error.message : '作品加载失败'
     if (!msg.includes('登录')) addToast(msg, 'error')
   } finally {

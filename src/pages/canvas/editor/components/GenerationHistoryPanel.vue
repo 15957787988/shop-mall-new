@@ -1,4 +1,5 @@
 <script setup>
+import { cosThumbnail } from '@/lib/image-assets'
 import { ref, computed, watch, onBeforeUnmount, onMounted } from 'vue'
 import dayjs from 'dayjs'
 import { ElMessage } from '../../shims/feedback'
@@ -145,7 +146,7 @@ function download(item) {
           <span class="media-thumb">
             <img
               v-if="item.kind === 'image' || item.poster"
-              :src="item.kind === 'image' ? item.url : item.poster"
+              :src="cosThumbnail(item.kind === 'image' ? item.url : item.poster)"
               alt=""
               referrerpolicy="no-referrer"
               loading="lazy"

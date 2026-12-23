@@ -33,7 +33,7 @@
           </div>
           <img
             v-else-if="src(work)"
-            :src="src(work)"
+            :src="cosThumbnail(src(work))"
             :alt="work.creationTitle || work.creationLabel || '生成图片'"
             loading="lazy"
           />
@@ -94,6 +94,7 @@
   </section>
 </template>
 <script setup lang="ts">
+import { cosThumbnail } from '@/lib/image-assets'
 import { isPendingImage as pending, refreshPendingImages } from '@/lib/creation/image-task-updates'
 import StudioWorkDate from '@/components/studio/StudioWorkDate.vue'
 import GenerationLoading from '@/components/ui/GenerationLoading.vue'

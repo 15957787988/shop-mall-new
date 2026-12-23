@@ -196,7 +196,9 @@
           </div>
         </section>
         <main class="studio__results replicate__results scroll-area">
-          <p v-if="historyError" class="replicate__error" role="alert">{{ historyError }}</p>
+          <p v-if="historyError" class="replicate__error" role="alert">{{ historyError }}
+            <button type="button" :disabled="historyLoading" @click="fetchHistory()">重新加载</button>
+          </p>
           <div v-if="historyLoading && !tasks.length" class="studio__empty">
             <GenerationLoading />
           </div>

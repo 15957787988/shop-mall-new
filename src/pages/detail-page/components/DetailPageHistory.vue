@@ -35,14 +35,14 @@
           </div>
           <img
             v-else-if="kind === 'image' && src(work)"
-            :src="src(work)"
+            :src="cosThumbnail(src(work))"
             :alt="work.creationTitle || work.creationLabel || '生成图片'"
             loading="lazy"
           />
           <template v-else-if="kind === 'video' && src(work)"
             ><video
               :src="src(work)"
-              :poster="work.previewUrl"
+              :poster="cosThumbnail(work.previewUrl)"
               preload="metadata"
               muted
               playsinline /><PlayCircleOutlined class="result-tile__play"
@@ -111,6 +111,7 @@
   </section>
 </template>
 <script setup lang="ts">
+import { cosThumbnail } from '@/lib/image-assets'
 import { isPendingImage as pending, refreshPendingImages } from '@/lib/creation/image-task-updates'
 import GenerationLoading from '@/components/ui/GenerationLoading.vue'
 import CreationDemo from '@/components/CreationDemo.vue'

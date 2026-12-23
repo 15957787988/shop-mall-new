@@ -6,6 +6,7 @@
 
     <div v-else-if="error || !catalog" class="templates-page__error">
       <p class="templates-page__error-title">模板数据加载失败</p>
+      <button type="button" @click="loadCatalog">重新加载模板</button>
       <p class="templates-page__error-desc">
         {{ error ?? '请运行 scripts/clone-designkit-templates.py 生成数据' }}
       </p>
@@ -72,6 +73,7 @@ import PageContainer from '@/components/ui/PageContainer.vue'
 import FilterChips from '@/components/filters/FilterChips.vue'
 import TemplateCard from '@/components/cards/TemplateCard.vue'
 import { sortTemplates } from '@/lib/templates/sort'
+import axios from 'axios'
 import type { Template, TemplateCatalog } from '@/lib/templates/types'
 
 const PAGE_SIZE = 24
@@ -105,13 +107,12 @@ const syncFromRoute = () => {
 
 watch(() => route.query, syncFromRoute, { immediate: true })
 
-onMounted(() => {
-  fetch('/data/templates.json')
-    .then((res) => {
-      if (!res.ok) throw new Error(`加载失败 (${res.status})`)
-      return res.json() as Promise<TemplateCatalog>
-    })
-    .then((data) => {
+function loadCatalog() {
+  loading.value = true
+  error.value = ''
+  axios.get<TemplateCatalog>('/data/templates.json', { baseURL: '' })
+    .then(({ data }) => {
+      if (!Array.isArray(data?.templates)) throw new Error('模板数据格式无效')
       catalog.value = data
     })
     .catch((err: Error) => {
@@ -120,7 +121,8 @@ onMounted(() => {
     .finally(() => {
       loading.value = false
     })
-})
+}
+onMounted(loadCatalog)
 
 const filtered = computed(() => {
   if (!catalog.value) return []

@@ -1,4 +1,5 @@
 <script setup>
+import { cosThumbnail } from '@/lib/image-assets'
 import { computed, inject, onBeforeUnmount, watch } from 'vue'
 import dayjs from 'dayjs'
 import { GENERATION_HISTORY } from '../../composables/useGenerationHistory'
@@ -76,7 +77,7 @@ function time(value) {
         >
           <img
             v-if="kind === 'image' || item.poster"
-            :src="kind === 'image' ? item.url : item.poster"
+            :src="cosThumbnail(kind === 'image' ? item.url : item.poster)"
             alt=""
             referrerpolicy="no-referrer"
             loading="lazy"

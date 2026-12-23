@@ -10,6 +10,7 @@
           <ResultList
             v-model:results="results"
             :loading="loading"
+            :load-failed="loadFailed"
             :page="page"
             :total="total"
             :page-size="pageSize"
@@ -30,7 +31,7 @@ import ResultList from "./components/ResultList.vue";
 import { useSaleorImageGroup } from "./hook/useSaleorImageGroup";
 import type { SaleorFormData } from "./utils/types";
 
-const { results, page, total, pageSize, changePage, loading, generating, fetchResults, handleGenerate: submitGenerate } =
+const { results, loadFailed, page, total, pageSize, changePage, loading, generating, fetchResults, handleGenerate: submitGenerate } =
   useSaleorImageGroup();
 
 async function handleGenerate(form: SaleorFormData, done: () => void) {

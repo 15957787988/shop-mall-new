@@ -111,6 +111,7 @@
           </section>
         </fieldset>
         <footer class="translation__footer">
+          <button v-if="isLoggedIn && configFailed" type="button" @click="loadTranslationConfig">重新加载翻译配置</button>
           <p v-if="isLoggedIn && error" class="translation__error" role="alert">{{ error }}</p>
           <p v-if="isLoggedIn && !config?.ready" role="status">{{ config?.message || '正在读取服务配置…' }}</p>
           <Button
@@ -228,7 +229,9 @@
             @change="page = $event"
           />
         </template>
-        <p v-if="listError" class="translation__error" role="status">{{ listError }}</p>
+        <p v-if="listError" class="translation__error" role="status">{{ listError }}
+          <button v-if="tasksFailed" type="button" @click="tick">重新加载任务</button>
+        </p>
       </section>
     </div>
     <Modal
@@ -395,9 +398,12 @@ function readDuration(event: Event) {
   seconds.value = Number.isFinite(duration) ? duration : 0
   mediaError.value = duration > voiceLimits.maxSeconds ? `视频时长不能超过${voiceLimits.maxSeconds / 60}分钟` : ''
 }
+const tasksFailed = ref(false)
+const configFailed = ref(false)
 async function tick() {
   clearTimeout(timer)
   if (disposed || !isLoggedIn.value) return
+  tasksFailed.value = false
   const current = ++listVersion
   const session = sessionVersion.value
   const valid = () => !disposed && isLoggedIn.value && current === listVersion && session === sessionVersion.value
@@ -411,12 +417,14 @@ async function tick() {
       localStorage.removeItem(storageKey())
       pending.value = undefined
     }
-    if (result.every(t => ['SUCCESS', 'FAILED', 'REVIEW'].includes(t.state))) return
   } catch {
     if (!valid()) return
-    listError.value = '任务列表读取失败，将自动重试'
+    tasksFailed.value = true
+    listError.value = '任务列表读取失败'
   }
-  timer = window.setTimeout(tick, 8000)
+  if (tasks.value.some(t => !['SUCCESS', 'FAILED', 'REVIEW'].includes(t.state))) {
+    timer = window.setTimeout(tick, 8000)
+  }
 }
 async function submit() {
   if (submitting.value || uploading.value) return
@@ -483,6 +491,7 @@ watch(
   () => {
     clearTimeout(timer)
     listVersion++
+    listError.value = ''
     selected.value = undefined
     page.value = 1
     balance.value = undefined
@@ -501,17 +510,18 @@ watch(
   { immediate: true }
 )
 async function loadTranslationConfig() {
+  configFailed.value = false
+  const session = sessionVersion.value
   if (!isLoggedIn.value) { config.value = undefined; return }
   try {
-    const session = sessionVersion.value
     const result = await getConfig()
     if (disposed || !isLoggedIn.value || session !== sessionVersion.value) return
     config.value = result
   } catch {
-    error.value = '服务配置读取失败，请刷新重试'
+    if (!disposed && isLoggedIn.value && session === sessionVersion.value) configFailed.value = true
   }
 }
-watch(isLoggedIn, () => { error.value = ''; void loadTranslationConfig() })
+watch([isLoggedIn, sessionVersion], () => { error.value = ''; void loadTranslationConfig() })
 onMounted(() => { void loadTranslationConfig() })
 onUnmounted(() => {
   disposed = true

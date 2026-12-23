@@ -2,7 +2,7 @@
   <div ref="container" class="gallery-media">
     <img
       v-if="near && posterUrl && !imageFailed"
-      :src="posterUrl"
+      :src="cosThumbnail(posterUrl)"
       alt=""
       referrerpolicy="no-referrer"
       decoding="async"
@@ -20,6 +20,7 @@
 </template>
 
 <script setup>
+import { cosThumbnail } from '@/lib/image-assets'
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import PreviewVideo from './PreviewVideo.vue'
 import { galleryPoster, isVideoUrl, canAutoplayPreview } from '../utils/galleryMedia'

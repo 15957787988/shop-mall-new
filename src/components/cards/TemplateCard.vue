@@ -7,7 +7,7 @@
     <article>
       <div class="template-card__media" :class="aspectClass || defaultAspect">
         <img
-          :src="template.thumbnail"
+          :src="cosThumbnail(template.thumbnail)"
           :alt="template.title"
           loading="lazy"
           class="template-card__img"
@@ -43,6 +43,7 @@
 </template>
 
 <script setup lang="ts">
+import { cosThumbnail } from '@/lib/image-assets'
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { PlayCircleOutlined } from '@ant-design/icons-vue'

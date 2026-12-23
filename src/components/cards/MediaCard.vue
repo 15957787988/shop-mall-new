@@ -1,7 +1,7 @@
 <template>
   <article :class="['media-card', className]">
     <div class="media-card__media">
-      <img :src="thumbnail" :alt="title" class="media-card__image" />
+      <img :src="cosThumbnail(thumbnail)" :alt="title" class="media-card__image" />
       <span class="media-card__type-badge">
         {{ type === 'video' ? '视频' : '图片' }}
       </span>
@@ -22,6 +22,7 @@
 </template>
 
 <script setup lang="ts">
+import { cosThumbnail } from '@/lib/image-assets'
 import { CaretRightFilled } from '@ant-design/icons-vue'
 
 withDefaults(

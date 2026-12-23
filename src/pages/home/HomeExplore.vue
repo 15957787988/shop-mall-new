@@ -15,7 +15,7 @@
           :to="{ path: item.path, query: { prompt: item.prompt } }"
           class="recommendation"
         >
-          <img :src="imageAssetUrl(`design-preview/${item.cover}.jpg`)" alt="" loading="lazy" />
+          <img :src="cosThumbnail(imageAssetUrl(`design-preview/${item.cover}.jpg`))" alt="" loading="lazy" />
           <div>
             <span>{{ item.label }}</span>
             <h3>{{ item.title }}</h3>
@@ -110,7 +110,7 @@
   </div>
 </template>
 <script setup lang="ts">
-import { imageAssetUrl } from '@/lib/image-assets'
+import { cosThumbnail, imageAssetUrl } from '@/lib/image-assets'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Button, Modal, Spin } from 'ant-design-vue'

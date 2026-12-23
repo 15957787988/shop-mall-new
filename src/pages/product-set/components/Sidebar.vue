@@ -44,7 +44,8 @@
           </label>
           <label class="saleor-sidebar__field">
             <span>模型</span>
-            <Select
+            <button v-if="modelsError" type="button" @click="ensureModels">重新加载模型</button>
+            <Select v-else
               v-model:value="form.modelId"
               :options="modelSelectOptions"
               :loading="modelsLoading"
@@ -169,6 +170,7 @@ const {
   models,
   getModelById,
   loading: modelsLoading,
+  loadError: modelsError,
   loadProductImageModels,
   ratioOptionsFor,
   resolutionOptionsFor,

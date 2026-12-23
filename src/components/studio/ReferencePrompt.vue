@@ -50,7 +50,7 @@
         @mousedown.prevent
         @click="choose(asset)"
       >
-        <img v-if="asset.kind === 'image'" :src="asset.url" alt="" />
+        <img v-if="asset.kind === 'image'" :src="cosThumbnail(asset.url)" alt="" />
         <VideoCameraOutlined v-else-if="asset.kind === 'video'" />
         <CustomerServiceOutlined v-else />
         <span>{{ asset.label }}</span>
@@ -61,6 +61,7 @@
   </div>
 </template>
 <script setup lang="ts">
+import { cosThumbnail } from '@/lib/image-assets'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { VideoCameraOutlined, CustomerServiceOutlined } from '@ant-design/icons-vue'
 import { remapReferenceMentions } from '@/lib/reference-mentions'

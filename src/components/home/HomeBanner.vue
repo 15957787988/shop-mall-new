@@ -17,12 +17,12 @@
           class="home-banner__slide home-banner__slide--link"
         >
           <div class="home-banner__image-wrap">
-            <img :src="banner.imageUrl" :alt="banner.title || 'banner'" class="home-banner__image" />
+            <img :src="cosThumbnail(banner.imageUrl)" :alt="banner.title || 'banner'" class="home-banner__image" />
           </div>
         </a>
         <div v-else class="home-banner__slide">
           <div class="home-banner__image-wrap">
-            <img :src="banner.imageUrl" :alt="banner.title || 'banner'" class="home-banner__image" />
+            <img :src="cosThumbnail(banner.imageUrl)" :alt="banner.title || 'banner'" class="home-banner__image" />
           </div>
         </div>
       </template>
@@ -59,6 +59,7 @@
 </template>
 
 <script setup lang="ts">
+import { cosThumbnail } from '@/lib/image-assets'
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { LeftOutlined, LoadingOutlined, RightOutlined } from '@ant-design/icons-vue'
 import { getBannerList, type BannerItem } from '@/pages/home/api'

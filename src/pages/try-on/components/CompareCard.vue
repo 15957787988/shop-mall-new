@@ -17,10 +17,10 @@
     <div class="compare-card__grid">
       <div class="compare-card__cell compare-card__cell--original">
         <div class="compare-card__media">
-          <Image :src="group.originalUrl" alt="原图" />
+          <Image :src="cosThumbnail(group.originalUrl)" :preview="{ src: group.originalUrl }" alt="原图" />
         </div>
         <div v-if="group.modelAvatar" class="compare-card__model-overlay">
-          <img :src="group.modelAvatar" alt="模特" class="compare-card__model-thumb" />
+          <img :src="cosThumbnail(group.modelAvatar)" alt="模特" class="compare-card__model-thumb" />
         </div>
         <span class="compare-card__tag">原图</span>
       </div>
@@ -43,7 +43,7 @@
           <span class="compare-card__failed-msg">{{ img.errorMessage || '请稍后重试' }}</span>
         </div>
         <div v-else class="compare-card__media">
-          <Image :src="img.picUrl" alt="生成结果" />
+          <Image :src="cosThumbnail(img.picUrl)" :preview="{ src: img.picUrl }" alt="生成结果" />
         </div>
       </div>
     </div>
@@ -51,6 +51,7 @@
 </template>
 
 <script setup lang="ts">
+import { cosThumbnail } from '@/lib/image-assets'
 import { computed } from 'vue'
 import { Button, Checkbox, Image, Spin } from 'ant-design-vue'
 import { DownloadOutlined } from '@ant-design/icons-vue'

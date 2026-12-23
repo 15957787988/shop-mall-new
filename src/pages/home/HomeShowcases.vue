@@ -18,7 +18,7 @@
             <Image
               v-for="item in group.items"
               :key="item.file"
-              :src="imageAssetUrl(`showcases/${item.file}.png`)"
+              :src="cosThumbnail(imageAssetUrl(`showcases/${item.file}.png`))" :preview="{ src: imageAssetUrl(`showcases/${item.file}.png`) }"
               :alt="`${group.title}示例：${item.label}`"
               loading="lazy"
             />
@@ -29,7 +29,7 @@
   </section>
 </template>
 <script setup lang="ts">
-import { imageAssetUrl } from '@/lib/image-assets'
+import { cosThumbnail, imageAssetUrl } from '@/lib/image-assets'
 import { Image } from 'ant-design-vue'
 import { ArrowRightOutlined } from '@ant-design/icons-vue'
 const groups = [

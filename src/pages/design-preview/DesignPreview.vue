@@ -181,7 +181,7 @@
               class="tool-card"
             >
               <div class="tool-card__image">
-                <img :src="image(tool.image)" :alt="tool.alt" loading="lazy" /><span
+                <img :src="cosThumbnail(image(tool.image))" :alt="tool.alt" loading="lazy" /><span
                   class="tool-card__tag"
                   >{{ tool.tag }}</span
                 ><span class="card-arrow"><ArrowUpOutlined /></span
@@ -212,7 +212,7 @@
               :key="work.title"
               :to="work.href"
               class="inspiration-card"
-              ><img :src="image(work.image)" :alt="work.alt" loading="lazy" />
+              ><img :src="cosThumbnail(image(work.image))" :alt="work.alt" loading="lazy" />
               <div class="inspiration-caption">
                 <span>{{ work.category }}</span>
                 <h3>{{ work.title }}</h3>
@@ -248,7 +248,7 @@
 </template>
 
 <script setup lang="ts">
-import { imageAssetUrl } from '@/lib/image-assets'
+import { cosThumbnail, imageAssetUrl } from '@/lib/image-assets'
 import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import {

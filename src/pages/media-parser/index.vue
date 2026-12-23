@@ -2,6 +2,7 @@
   <PageContainer>
     <main class="media-parser">
       <header><span>素材工具</span><h1>粘贴链接，保存创作素材。</h1><p>抖音 · 小红书</p></header>
+      <Button v-if="isLoggedIn && configFailed" @click="loadConfig">重新加载解析配置</Button>
       <Alert v-if="isLoggedIn && configured === false" type="warning" show-icon message="链接解析服务未启动或不可用，请联系管理员" />
       <form class="media-parser__input" @submit.prevent="submit">
         <label for="share-link">分享链接</label>
@@ -16,7 +17,7 @@
         <div class="media-parser__grid">
           <article v-for="(file, index) in task.files" :key="file.name">
             <button class="media-parser__cover" type="button" :disabled="!!action" :aria-label="`预览素材 ${index + 1}`" @click="preview(index)">
-              <img v-if="thumbs[index] || task.cover" :src="thumbs[index] || task.cover" :alt="`素材 ${index + 1}`" referrerpolicy="no-referrer" />
+              <img v-if="thumbs[index] || task.cover" :src="cosThumbnail(thumbs[index] || task.cover)" :alt="`素材 ${index + 1}`" referrerpolicy="no-referrer" />
               <PictureOutlined v-else-if="file.kind === 'image'" /><PlayCircleOutlined v-else />
               <span>{{ file.kind === 'video' ? '播放视频' : '查看图片' }} {{ index + 1 }}</span>
             </button>
@@ -34,6 +35,7 @@
   </PageContainer>
 </template>
 <script setup lang="ts">
+import { cosThumbnail } from '@/lib/image-assets'
 import { useAuth } from '@/composables/useAuth'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Alert, Button, Input, Modal, message } from 'ant-design-vue'
@@ -90,13 +92,17 @@ async function download(index?: number) {
 async function save(index: number) {
   await run(`save-${index}`, async () => { if (task.value) { await saveAsset(task.value.id, index); message.success('已保存到资产库') } })
 }
+const configFailed = ref(false)
 async function loadConfig() {
+  configFailed.value = false
   if (!isLoggedIn.value) { configured.value = undefined; return }
   const session = sessionVersion.value
   try {
     const result = await getConfig()
     if (!disposed && isLoggedIn.value && session === sessionVersion.value) configured.value = result.ready
-  } catch (e: unknown) { error.value = explain(e) }
+  } catch {
+    if (!disposed && isLoggedIn.value && session === sessionVersion.value) configFailed.value = true
+  }
 }
 watch([isLoggedIn, sessionVersion], () => { error.value = ''; task.value = undefined; closePreview(); clearUrls(); void loadConfig() })
 onMounted(loadConfig)

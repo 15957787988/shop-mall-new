@@ -17,7 +17,7 @@
             <div class="t8__replicate-product">
               <img
                 v-if="pair.productImage"
-                :src="pair.productImage"
+                :src="cosThumbnail(pair.productImage)"
                 alt=""
                 class="t8__replicate-product-img"
               />
@@ -66,6 +66,7 @@
 </template>
 
 <script setup lang="ts">
+import { cosThumbnail } from '@/lib/image-assets'
 import { PlayCircleOutlined } from '@ant-design/icons-vue'
 import { REPLICATE_DEMOS } from '../utils/constants'
 

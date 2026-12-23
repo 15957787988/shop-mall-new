@@ -58,7 +58,7 @@
 
       <img
         v-else-if="image.picUrl"
-        v-lazy="image.picUrl"
+        v-lazy="cosThumbnail(image.picUrl)"
         :alt="image.label"
         class="image-card__img"
         @click="emit('preview', image)"
@@ -88,6 +88,7 @@
 </template>
 
 <script setup lang="ts">
+import { cosThumbnail } from '@/lib/image-assets'
 import { Button } from 'ant-design-vue'
 import { computed } from 'vue'
 import GenerationLoading from '@/components/ui/GenerationLoading.vue'
@@ -113,7 +114,7 @@ const emit = defineEmits<{
 }>()
 
 
-const displayUrls = computed(() => (props.originalUrls ?? []).slice(0, 3))
+const displayUrls = computed(() => (props.originalUrls ?? []).slice(0, 3).map(cosThumbnail))
 const collageClass = computed(() => {
   const count = displayUrls.value.length
   if (count <= 1) {

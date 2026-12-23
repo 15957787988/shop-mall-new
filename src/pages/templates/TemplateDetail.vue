@@ -2,6 +2,7 @@
   <PageContainer>
     <p v-if="loading" class="template-detail__loading">加载中…</p>
 
+    <button v-else-if="loadFailed" type="button" @click="loadTemplate(String(route.params.id))">重新加载模板</button>
     <FeatureUnavailable
       v-else-if="notFound || !template"
       title="模板不存在"
@@ -56,6 +57,7 @@ import { useRoute } from 'vue-router'
 import { ArrowLeftOutlined } from '@ant-design/icons-vue'
 import PageContainer from '@/components/ui/PageContainer.vue'
 import FeatureUnavailable from '@/components/features/FeatureUnavailable.vue'
+import axios from 'axios'
 import type { Template, TemplateCatalog } from '@/lib/templates/types'
 
 const ORIENTATION_LABEL = {
@@ -69,19 +71,23 @@ const route = useRoute()
 const template = ref<Template | null>(null)
 const loading = ref(true)
 const notFound = ref(false)
+const loadFailed = ref(false)
+let loadVersion = 0
 
 const orientationLabel = computed(() =>
   template.value ? ORIENTATION_LABEL[template.value.orientation] : ''
 )
 
 const loadTemplate = (id: string) => {
+  const current = ++loadVersion
+  loadFailed.value = false
   loading.value = true
   notFound.value = false
   template.value = null
 
-  fetch('/data/templates.json')
-    .then((res) => res.json() as Promise<TemplateCatalog>)
-    .then((catalog) => {
+  axios.get<TemplateCatalog>('/data/templates.json', { baseURL: '' })
+    .then(({ data: catalog }) => {
+      if (current !== loadVersion) return
       const found = catalog.templates.find((item) => item.id === id)
       if (!found) {
         notFound.value = true
@@ -90,10 +96,10 @@ const loadTemplate = (id: string) => {
       }
     })
     .catch(() => {
-      notFound.value = true
+      if (current === loadVersion) loadFailed.value = true
     })
     .finally(() => {
-      loading.value = false
+      if (current === loadVersion) loading.value = false
     })
 }
 

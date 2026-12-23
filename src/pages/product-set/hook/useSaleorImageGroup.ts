@@ -16,6 +16,7 @@ export function useSaleorImageGroup() {
   const results = ref<SaleorResultGroup[]>([])
   const loading = ref(false)
   const generating = ref(false)
+  const loadFailed = ref(false)
   let pollTimer: ReturnType<typeof setTimeout> | null = null
   let inFlight: Promise<void> | null = null
   const page = ref(1)
@@ -41,11 +42,12 @@ export function useSaleorImageGroup() {
         if (disposed || current !== epoch) return
         const lastPage = Math.max(1, Math.ceil(data.total / PAGE_SIZE))
         if (no > lastPage) { inFlight = null; await fetchResults(false, lastPage); return }
+        loadFailed.value = false
         results.value = (data.list ?? []).map(groupVoToResult)
         total.value = data.total
         page.value = no
       } catch {
-        if (!disposed && current === epoch && !silent) addToast('获取套图列表失败', 'error')
+        if (!disposed && current === epoch && !silent) loadFailed.value = true
       } finally {
         if (!disposed && current === epoch) {
           loading.value = false
@@ -85,6 +87,7 @@ export function useSaleorImageGroup() {
     epoch++
     stopPolling()
     inFlight = null
+    loadFailed.value = false
     results.value = []
     page.value = 1
     total.value = 0
@@ -102,5 +105,5 @@ export function useSaleorImageGroup() {
     stopPolling()
   })
 
-  return { results, page, total, pageSize: PAGE_SIZE, changePage: (no: number) => fetchResults(false, no), loading, generating, fetchResults, handleGenerate }
+  return { results, loadFailed, page, total, pageSize: PAGE_SIZE, changePage: (no: number) => fetchResults(false, no), loading, generating, fetchResults, handleGenerate }
 }

@@ -15,7 +15,7 @@
             <p v-if="currentModel?.pricing?.billingSource === 'LOCAL_TARIFF'" class="studio__hint">
               {{ currentModel.pricing.note }}
             </p>
-            <p v-if="isLoggedIn && modelsError" class="studio__error">{{ modelsError }}</p>
+            <p v-if="isLoggedIn && modelsError" class="studio__error">{{ modelsError }} <button type="button" @click="loadModels">重试</button></p>
             <p v-else-if="!modelsLoading && !models.length" class="studio__hint">暂无可用模型</p>
           </section>
 
@@ -134,6 +134,9 @@
         <div v-if="listLoading && !works.length" class="studio__empty">
           <GenerationLoading label="正在读取作品…" />
         </div>
+        <div v-else-if="isLoggedIn && pageFailed && !works.length" class="studio__empty">
+          <button type="button" @click="fetchPage(1)">重新加载作品</button>
+        </div>
         <CreationStarter v-else-if="!works.length" kind="video" @use-prompt="useExamplePrompt" />
         <div v-if="works.length" class="studio__gallery-grid">
           <article v-for="item in works" :key="item.id" class="studio__card">
@@ -148,7 +151,7 @@
                 >
                   <img
                     v-if="poster(item) && !brokenPosters[item.id]"
-                    :src="poster(item)"
+                    :src="cosThumbnail(poster(item))"
                     alt=""
                     @error="brokenPosters[item.id] = true"
                   />
@@ -245,6 +248,7 @@
 </template>
 
 <script setup lang="ts">
+import { cosThumbnail } from '@/lib/image-assets'
 import StudioPromptDetails from '@/components/studio/StudioPromptDetails.vue'
 import ReferencePrompt from '@/components/studio/ReferencePrompt.vue'
 import GenerationLoading from '@/components/ui/GenerationLoading.vue'
@@ -290,6 +294,7 @@ const { addToast } = useToast()
 
 const models = ref<CommonAiModelItem[]>([])
 const modelsLoading = ref(true)
+const pageFailed = ref(false)
 const modelsError = ref('')
 const modelId = ref<number>()
 const promptEditor = ref<InstanceType<typeof ReferencePrompt>>()
@@ -673,6 +678,7 @@ async function fetchPage(nextPage = 1) {
       productMode ? 'product-video' : 'video'
     )
     if (seq !== pageSeq) return
+    pageFailed.value = false
     const list = page.list ?? []
     const lastPage = Math.max(1, Math.ceil(page.total / 10))
     if (nextPage > lastPage) {
@@ -685,6 +691,7 @@ async function fetchPage(nextPage = 1) {
     schedulePoll()
   } catch (error: unknown) {
     if (seq !== pageSeq) return
+    pageFailed.value = true
     const msg = error instanceof Error ? error.message : '作品加载失败'
     if (!msg.includes('登录')) addToast(msg, 'error')
   } finally {

@@ -144,7 +144,7 @@
             >
               <img
                 v-if="item.mediaUrl && imageToolIds.includes(toolId)"
-                :src="item.mediaUrl"
+                :src="cosThumbnail(item.mediaUrl)"
                 alt=""
                 class="workspace__history-thumb"
               />
@@ -164,6 +164,7 @@
 </template>
 
 <script setup lang="ts">
+import { cosThumbnail } from '@/lib/image-assets'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { Button, Input, Spin } from 'ant-design-vue'

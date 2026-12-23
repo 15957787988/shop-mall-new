@@ -2,6 +2,9 @@
   <div class="result-list">
     <GenerationLoading v-if="loading && !results.length" label="正在读取作品…" class="result-list__loading" />
 
+    <div v-else-if="loadFailed && !results.length" class="result-list__loading">
+      <a-button @click="emit('change-page', page)">重新加载套图列表</a-button>
+    </div>
     <EmptyState v-else-if="!results.length" :loading="loading" :results="results" />
 
     <div v-else ref="scrollRef" class="result-list__scroll">
@@ -18,6 +21,7 @@
 </template>
 
 <script setup lang="ts">
+import { Button as AButton } from 'ant-design-vue'
 import ResultPagination from '@/components/ui/ResultPagination.vue'
 import { ref, inject, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import GenerationLoading from '@/components/ui/GenerationLoading.vue'
@@ -31,6 +35,7 @@ interface LazyloadInstance {
 
 interface Props {
   loading?: boolean
+  loadFailed?: boolean
   page: number
   total: number
   pageSize: number

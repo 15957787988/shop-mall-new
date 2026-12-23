@@ -17,7 +17,7 @@
     </div>
     <div class="creation-starter__grid">
       <article v-for="example in examples" :key="example.title" class="creation-starter__card">
-        <img :src="imageAssetUrl(`design-preview/${example.cover}.jpg`)" :alt="example.alt" />
+        <img :src="cosThumbnail(imageAssetUrl(`design-preview/${example.cover}.jpg`))" :alt="example.alt" />
         <div class="creation-starter__overlay">
           <h4>{{ example.title }}</h4>
           <button type="button" @click="emit('use-prompt', example.prompt)">
@@ -37,7 +37,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { ArrowUpOutlined } from '@ant-design/icons-vue'
-import { imageAssetUrl } from '@/lib/image-assets'
+import { cosThumbnail, imageAssetUrl } from '@/lib/image-assets'
 interface Props {
   kind: 'image' | 'video'
 }

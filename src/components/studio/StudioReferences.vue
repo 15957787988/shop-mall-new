@@ -10,7 +10,7 @@
         <div class="references__grid">
           <template v-for="item in group.items" :key="item.key">
             <div v-if="item.kind === 'image'" class="references__tile">
-              <Image :src="item.url" :alt="`参考图片 ${item.number}`" loading="lazy" />
+              <Image :src="cosThumbnail(item.url)" :preview="{ src: item.url }" :alt="`参考图片 ${item.number}`" loading="lazy" />
               <span class="references__number">{{ item.number }}</span>
             </div>
             <button
@@ -84,6 +84,7 @@
 </template>
 
 <script setup lang="ts">
+import { cosThumbnail } from '@/lib/image-assets'
 import { computed, ref, watch } from 'vue'
 import { Image, Modal, Tabs } from 'ant-design-vue'
 import { CaretRightOutlined, CustomerServiceOutlined } from '@ant-design/icons-vue'

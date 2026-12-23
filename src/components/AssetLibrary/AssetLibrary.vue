@@ -67,7 +67,7 @@
               />
               <img
                 v-if="asset.kind === 'image'"
-                :src="asset.url"
+                :src="cosThumbnail(asset.url)"
                 :alt="asset.name"
                 loading="lazy"
               />
@@ -75,7 +75,7 @@
                 <video
                   :src="asset.url"
                   :poster="
-                    asset.coverUrl && asset.coverUrl !== asset.url ? asset.coverUrl : undefined
+                    asset.coverUrl && asset.coverUrl !== asset.url ? cosThumbnail(asset.coverUrl) : undefined
                   "
                   preload="metadata"
                   muted
@@ -147,12 +147,12 @@
               :title="asset.name"
               @click="toggle(asset)"
             >
-              <img v-if="asset.kind === 'image'" :src="asset.url" :alt="asset.name" />
+              <img v-if="asset.kind === 'image'" :src="cosThumbnail(asset.url)" :alt="asset.name" />
               <video
                 v-else-if="asset.kind === 'video'"
                 :src="asset.url"
                 :poster="
-                  asset.coverUrl && asset.coverUrl !== asset.url ? asset.coverUrl : undefined
+                  asset.coverUrl && asset.coverUrl !== asset.url ? cosThumbnail(asset.coverUrl) : undefined
                 "
                 preload="metadata"
                 muted
@@ -175,6 +175,7 @@
 </template>
 
 <script setup lang="ts">
+import { cosThumbnail } from '@/lib/image-assets'
 import ResultPagination from '@/components/ui/ResultPagination.vue'
 import { formatDateTime } from '@/lib/formatTime'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'

@@ -19,7 +19,7 @@
           <img
             v-for="(src, i) in offer.socialProof.avatars"
             :key="i"
-            :src="src"
+            :src="cosThumbnail(src)"
             alt=""
             class="subscription-hero__avatar"
           />
@@ -34,6 +34,7 @@
 </template>
 
 <script setup lang="ts">
+import { cosThumbnail } from '@/lib/image-assets'
 import { CrownOutlined } from '@ant-design/icons-vue'
 
 const offer = {

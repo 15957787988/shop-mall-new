@@ -15,13 +15,13 @@
       <div class="detail-batch__strip">
         <button v-if="group.originals.length" type="button" class="detail-card detail-card--original" aria-label="查看商品原图" @click="openPreview(group, group.originals[0])">
           <span class="detail-original-collage" :data-count="Math.min(group.originals.length, 3)">
-            <img v-for="(url, index) in group.originals.slice(0, 3)" :key="`${index}-${url}`" :src="url" :alt="`商品原图 ${index + 1}`" loading="lazy" />
+            <img v-for="(url, index) in group.originals.slice(0, 3)" :key="`${index}-${url}`" :src="cosThumbnail(url)" :alt="`商品原图 ${index + 1}`" loading="lazy" />
           </span>
           <span class="detail-card__original">原图</span>
         </button>
         <div v-for="work in group.works" :key="work.id" class="detail-card"><button type="button" class="detail-card__media" :disabled="pending(work) || !work.picUrl" :aria-busy="pending(work)" @click="openPreview(group, work.picUrl)">
           <span v-if="pending(work)" class="detail-card__placeholder"><GenerationLoading /></span>
-          <img v-else-if="work.picUrl" :src="work.picUrl" :alt="work.creationLabel || '详情页模块'" loading="lazy" />
+          <img v-else-if="work.picUrl" :src="cosThumbnail(work.picUrl)" :alt="work.creationLabel || '详情页模块'" loading="lazy" />
           <span v-else class="detail-card__placeholder"><WarningOutlined />{{ work.status === 30 ? work.errorMessage || '生成失败' : '结果暂不可用' }}</span>
           <span class="detail-card__label">{{ work.creationLabel || '详情页模块' }}</span>
         </button>
@@ -48,11 +48,12 @@
       </template>
     </Modal>
     <ImagePreviewGroup v-if="viewerVisible" :preview="{ visible: viewerVisible, current: viewerIndex, onVisibleChange: (visible: boolean) => viewerVisible = visible, onChange: (current: number) => viewerIndex = current }">
-      <Image v-for="(url, index) in previewUrls" :key="`${index}-${url}`" :src="url" class="detail-preview-source" />
+      <Image v-for="(url, index) in previewUrls" :key="`${index}-${url}`" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" :preview="{ src: url }" class="detail-preview-source" />
     </ImagePreviewGroup>
   </div>
 </template>
 <script setup lang="ts">
+import { cosThumbnail } from '@/lib/image-assets'
 import GenerationLoading from '@/components/ui/GenerationLoading.vue'
 import { computed, ref, watch } from 'vue'
 import { Button, Image, Modal } from 'ant-design-vue'

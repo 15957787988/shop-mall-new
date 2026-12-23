@@ -28,12 +28,12 @@
             <span class="asset-loading" role="status" aria-label="素材上传中" />
           </template>
           <template v-else-if="asset.kind === 'image' && asset.thumb">
-            <img :src="asset.thumb" class="asset-img" referrerpolicy="no-referrer" />
+            <img :src="cosThumbnail(asset.thumb)" class="asset-img" referrerpolicy="no-referrer" />
           </template>
           <template v-else-if="asset.kind === 'video' && asset.url">
             <VideoPoster
               :source="asset.url"
-              :poster="referenceVideoPoster(asset)"
+              :poster="cosThumbnail(referenceVideoPoster(asset))"
               class="asset-img"
             />
             <span class="asset-play">▶</span>
@@ -98,7 +98,7 @@
         >
           <img
             v-if="asset.kind === 'image' && (asset.thumb || asset.url)"
-            :src="asset.thumb || asset.url"
+            :src="cosThumbnail(asset.thumb || asset.url)"
             class="mention-drop-thumb"
             referrerpolicy="no-referrer"
           />
@@ -274,6 +274,7 @@
 </template>
 
 <script setup>
+import { cosThumbnail } from '@/lib/image-assets'
 import { isDepthPendingNode } from '../../utils/videoDepth'
 import { formatModelPoints } from '@/lib/modelPricing'
 import { modelQuote, useModelPoints } from '@/composables/useModelPoints'

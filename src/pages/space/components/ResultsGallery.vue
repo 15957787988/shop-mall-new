@@ -37,14 +37,14 @@
         >
           <img
             v-if="kind === 'image' && src(work)"
-            :src="src(work)"
+            :src="cosThumbnail(src(work))"
             :alt="work.creationTitle || work.creationLabel || '生成图片'"
             loading="lazy"
           />
           <template v-else-if="kind === 'video' && src(work)"
             ><video
               :src="src(work)"
-              :poster="work.previewUrl"
+              :poster="cosThumbnail(work.previewUrl)"
               preload="metadata"
               muted
               playsinline /><PlayCircleOutlined class="result-tile__play"
@@ -117,6 +117,7 @@
   </section>
 </template>
 <script setup lang="ts">
+import { cosThumbnail } from '@/lib/image-assets'
 import AutoLoadMore from '@/components/ui/AutoLoadMore.vue'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Alert, Button, Modal, Spin } from 'ant-design-vue'

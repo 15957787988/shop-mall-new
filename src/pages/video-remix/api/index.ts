@@ -122,7 +122,7 @@ export function studioFileName(kind: StudioKind, id: number, url: string) {
 /** 优先保存为本地文件。跨域无法读取时改为新窗口打开，方便另存。 */
 export async function downloadStudioFile(url: string, fileName: string) {
   try {
-    const res = await fetch(url)
+    const res = await fetch(url, { cache: 'no-store' })
     if (!res.ok) throw new Error('下载失败')
     const blob = await res.blob()
     const objectUrl = URL.createObjectURL(blob)

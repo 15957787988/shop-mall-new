@@ -159,6 +159,7 @@
             </p>
           </section>
         </div>
+        <Button v-if="isLoggedIn && configFailed" @click="loadFilmConfig">重新加载成片配置</Button>
         <footer class="film-submit creation-form__footer">
           <Button
             type="primary"
@@ -176,6 +177,7 @@
         </footer>
       </form>
       <section class="film-results creation-results" aria-label="我的成片">
+        <Button v-if="isLoggedIn && historyFailed" @click="refresh">重新加载成片记录</Button>
         <div
           ref="resultsPanel"
           class="film-results-scroll scroll-area"
@@ -220,7 +222,7 @@
               >
                 <video
                   :src="task.videoUrl"
-                  :poster="task.previewUrl !== task.videoUrl ? task.previewUrl : undefined"
+                  :poster="task.previewUrl !== task.videoUrl ? cosThumbnail(task.previewUrl) : undefined"
                   muted
                   playsinline
                   preload="metadata"
@@ -307,6 +309,7 @@
   </PageContainer>
 </template>
 <script setup lang="ts">
+import { cosThumbnail } from '@/lib/image-assets'
 import { marketCodeOptions, languageCodeOptions } from '@/constants/creation-options'
 import ResultPagination from '@/components/ui/ResultPagination.vue'
 import StudioPromptDetails from '@/components/studio/StudioPromptDetails.vue'
@@ -568,7 +571,10 @@ async function analyze() {
     analyzing.value = false
   }
 }
+const historyFailed = ref(false)
+const configFailed = ref(false)
 async function refresh() {
+  historyFailed.value = false
   const seq = ++pageSeq
   if (timer) clearTimeout(timer)
   if (!isLoggedIn.value) { tasks.value = []; total.value = 0; selected.value = undefined; return }
@@ -578,8 +584,8 @@ async function refresh() {
       tasks.value = result.list
       total.value = result.total
     }
-  } catch (e: unknown) {
-    if (!disposed && seq === pageSeq) error.value = explain(e)
+  } catch {
+    if (!disposed && seq === pageSeq) historyFailed.value = true
   } finally {
     if (seq === pageSeq && !disposed && tasks.value.some(isPending))
       timer = setTimeout(refresh, 5000)
@@ -688,7 +694,9 @@ onMounted(() => {
 })
 let configSeq = 0
 async function loadFilmConfig() {
+  configFailed.value = false
   const seq = ++configSeq
+  void refresh()
   if (!isLoggedIn.value) { loading.value = false; config.value = undefined; return }
   loading.value = true
   try {
@@ -698,9 +706,8 @@ async function loadFilmConfig() {
     modelId.value =
       config.value.models.find((model) => model.model === 'seedance-2-5-flash' && !model.disabled)
         ?.id || config.value.models.find((model) => !model.disabled)?.id
-    await refresh()
-  } catch (e: unknown) {
-    if (!disposed && seq === configSeq) error.value = explain(e)
+  } catch {
+    if (!disposed && seq === configSeq) configFailed.value = true
   } finally {
     if (seq === configSeq) loading.value = false
   }

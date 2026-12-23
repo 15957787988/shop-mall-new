@@ -22,7 +22,7 @@
         @keydown.enter.space.prevent="handlePrimaryClick(index, img.url)"
       >
         <img
-          :src="img.previewUrl"
+          :src="cosThumbnail(img.previewUrl)"
           :alt="`图片 ${index + 1}`"
           class="image-upload__preview"
           :class="{ 'image-upload__preview--zoom': preview }"
@@ -106,6 +106,7 @@
 </template>
 
 <script setup lang="ts">
+import { cosThumbnail } from '@/lib/image-assets'
 import { ref, computed, watch } from 'vue'
 import { Modal, Spin, Upload } from 'ant-design-vue'
 import type { UploadProps } from 'ant-design-vue'

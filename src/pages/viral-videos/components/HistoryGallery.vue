@@ -17,7 +17,7 @@
           <div class="t8__gallery-cover">
             <img
               v-if="item.coverUrl"
-              :src="item.coverUrl"
+              :src="cosThumbnail(item.coverUrl)"
               alt=""
               class="t8__gallery-cover-img"
             />
@@ -82,6 +82,7 @@
 </template>
 
 <script setup lang="ts">
+import { cosThumbnail } from '@/lib/image-assets'
 import AutoLoadMore from '@/components/ui/AutoLoadMore.vue'
 import { Spin } from 'ant-design-vue'
 import {

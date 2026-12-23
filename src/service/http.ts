@@ -3,6 +3,7 @@ import axios, { type AxiosRequestConfig } from 'axios'
 import NProgress from 'nprogress'
 import { ApiError, type CommonResult } from '@/types/api'
 import { getAccessToken } from '@/lib/auth/storage'
+import { isPageRead } from '@/service/pageReads'
 import { apiEnv } from '@/service/env'
 import { businessResponseError, reportRequestError, responseErrorMessage } from '@/service/requestError'
 
@@ -78,6 +79,16 @@ function assertNotMock() {
 const publicToolPaths = ['/admin-api/ai/model/common/list', '/admin-api/ai/image/remix/config',
   '/admin-api/ai/image/retouch/config', '/admin-api/ai/image/fashion/config']
 
+type ReadConfig = AxiosRequestConfig & { retryRead?: boolean }
+
+async function retryRead(config: ReadConfig) {
+  await new Promise(resolve => setTimeout(resolve, 350))
+  if (config.signal?.aborted) throw new axios.Cancel('请求已取消')
+  const auth = config.headers?.Authorization
+  if (auth && auth !== `Bearer ${getAccessToken()}`) throw new axios.Cancel('登录状态已变化')
+  return axios.request({ ...config, retryRead: false } as ReadConfig)
+}
+
 function mergeAxiosConfig(
   options?: HttpRequestOptions,
   extra?: AxiosRequestConfig,
@@ -103,6 +114,13 @@ function mergeAxiosConfig(
 
 axios.interceptors.request.use(
   (config) => {
+    // 画布和工作室共用 Axios。重试时保留 false，防止再次进入重试。
+    const read = config as ReadConfig
+    if (read.method === 'get' && read.retryRead === undefined && !read.responseType &&
+        isPageRead(read.url || '') && !read.params?.sync) {
+      read.retryRead = true
+      if (read.timeout === axios.defaults.timeout) read.timeout = 15000
+    }
     const path = (config.url || '').split('?')[0].replace(/^https?:\/\/[^/]+/, '')
     const publicRead = config.method === 'get' && (publicToolPaths.includes(path) ||
       /^\/admin-api\/canvas\/templates(?:\/(?:categories|[0-9]+))?$/.test(path))
@@ -134,6 +152,10 @@ axios.interceptors.response.use(
     }
     const error = businessResponseError(body)
     if (error) {
+      if (res.config.method === 'get' && (res.config as ReadConfig).retryRead &&
+          error.code === 500 && /database error:.*(?:timed out|timeout)/i.test(error.message)) {
+        return retryRead(res.config)
+      }
       if (error.code === 401 && res.config.headers?.Authorization) onUnauthorized?.()
       throw reportRequestError(error)
     }
@@ -150,6 +172,13 @@ axios.interceptors.response.use(
   },
   (error) => {
   //  NProgress.done()
+    const config = error?.config as ReadConfig | undefined
+    if (config?.method === 'get' && config.retryRead && !axios.isCancel(error) &&
+        ([408, 502, 503, 504].includes(error.response?.status) ||
+          (!error.response && (['ECONNABORTED', 'ETIMEDOUT', 'ERR_NETWORK'].includes(error.code) ||
+            error.message === 'Network Error')))) {
+      return retryRead(config)
+    }
     if (error?.response?.status === 401 && error.config?.headers?.Authorization) onUnauthorized?.()
     return Promise.reject(reportRequestError(error))
   },
