@@ -134,7 +134,7 @@ const columns = [
 const pagination = computed(() => ({
   current: pageNo.value, pageSize: pageSize.value, total: total.value,
   position: ['bottomRight'],
-  hideOnSinglePage: false,
+  hideOnSinglePage: true,
   showSizeChanger: true,
   pageSizeOptions: ['10', '20', '50'],
   showQuickJumper: true,

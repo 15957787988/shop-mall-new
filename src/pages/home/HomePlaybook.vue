@@ -149,7 +149,8 @@
           :current="pageNo"
           :total="total"
           :page-size="pageSize"
-          :show-size-changer="false"
+          :show-size-changer="true"
+          :page-size-options="['12', '20', '50']"
           show-quick-jumper
           @change="handlePageChange"
         />
@@ -448,7 +449,7 @@ const CONV_PRICE: Record<string, string> = {
 }
 
 const router = useRouter()
-const pageSize = 12
+const pageSize = ref(12)
 const pageNo = ref(1)
 const total = ref(0)
 const loading = ref(false)
@@ -619,7 +620,7 @@ async function loadItems() {
       durationBucket: selectedDuration.value || undefined,
       keyword: keyword.value.trim() || undefined,
       pageNo: pageNo.value,
-      pageSize,
+      pageSize: pageSize.value,
     })
     if (request !== itemsRequest) return
     items.value = res?.list ?? []
@@ -659,8 +660,13 @@ function handleFilterChange() {
   void loadItems()
 }
 
-function handlePageChange(page: number) {
-  pageNo.value = page
+function handlePageChange(page: number, size: number) {
+  if (size !== pageSize.value) {
+    pageSize.value = size
+    pageNo.value = 1
+  } else {
+    pageNo.value = page
+  }
   void loadItems()
 }
 

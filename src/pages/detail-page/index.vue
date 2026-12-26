@@ -69,9 +69,6 @@
                   :disabled="locked"
               /></label>
               <label
-                >站点<Select v-model:value="country" :options="countryOptions" :disabled="locked"
-              /></label>
-              <label
                 >语言<Select v-model:value="language" :options="languageOptions" :disabled="locked"
               /></label>
               <label
@@ -131,7 +128,7 @@
           <section v-if="!isFashionWear" class="creation-section">
             <h3>
               {{ tool.code === 'detail-page' ? '快捷优化项' : isFashion ? '生成类型' : '输出内容'
-              }}<small>已选 {{ outputs.length }} 张</small>
+              }}<small>已选 {{ modules.length }} 张</small>
             </h3>
             <p v-if="tool.code === 'detail-page'">
               可多选，每项生成一张独立图片。尺寸、参数、成分和售后政策请在商品信息中填写，未提供的内容不会编造。
@@ -181,7 +178,7 @@
               ? '核对并继续原请求'
               : isFashion
               ? `生成${tool.name}（${formatModelPoints(points)}）`
-              : `生成${outputs.length ? ` ${outputs.length} 张` : ''}图片（${formatModelPoints(
+              : `生成${modules.length ? ` ${modules.length} 张` : ''}图片（${formatModelPoints(
                   points
                 )}）`
           }}</Button
@@ -194,7 +191,7 @@
         show-icon
         type="info"
         role="status"
-        :message="'正在提交详情页任务 · ' + pendingItems?.length + ' 张图片'"
+        message="正在提交详情页任务"
       />
       <DetailPageHistory :revision="revision" hide-heading />
     </main>
@@ -202,7 +199,7 @@
 </template>
 
 <script setup lang="ts">
-import { countryOptions, platformOptions, languageOptions } from '@/constants/creation-options'
+import { platformOptions, languageOptions } from '@/constants/creation-options'
 import AiWriteButton from '@/components/AiWriteButton.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -215,9 +212,10 @@ import { modelQuote, useModelPoints } from '@/composables/useModelPoints'
 import { useAuth } from '@/composables/useAuth'
 import { useToast } from '@/composables/useToast'
 import { ApiError } from '@/types/api'
+import { generationRequestId } from '@/service/generationSubmission'
 import { aiWriteSellingPoints } from '@/service/api/shop-image-group'
-import { buildImagePrompts, imageTool } from '@/lib/creation/catalog'
-import { submitCollection, type CollectionItem } from '@/pages/detail-page/api'
+import { imageTool } from '@/lib/creation/catalog'
+import { submitDetailOrder, submitCollection, type DetailOrder, type CollectionItem } from '@/pages/detail-page/api'
 import DetailPageHistory from './components/DetailPageHistory.vue'
 import type { FashionMode } from '@/pages/detail-page/api'
 
@@ -246,13 +244,14 @@ const { addToast } = useToast()
 const title = ref('')
 const sellingPoints = ref('')
 const requirements = ref('')
-const country = ref('中国')
-const platform = ref('amazon')
+const platform = ref('淘宝天猫')
 const language = ref('中文')
 const references = reactive<Record<string, string[]>>({})
 const uploads = reactive<Record<string, boolean>>({})
 const selectedModules = ref<string[]>([])
-const outputs = ref<{ label: string; prompt: string }[]>([])
+const modules = computed(() =>
+  tool.value.modules.filter((item) => selectedModules.value.includes(item.id)).map((item) => item.id)
+)
 const models = ref<CommonAiModelItem[]>([])
 const modelsLoading = ref(false)
 const modelsError = ref('')
@@ -270,7 +269,8 @@ const submitting = ref(false)
 const aiWriting = ref(false)
 let disposed = false
 const submitError = ref('')
-const pendingItems = ref<CollectionItem[]>()
+// 旧版本未确认的逐图请求仍用原接口和原请求键核对。
+const pendingItems = ref<DetailOrder | CollectionItem[]>()
 const resultsPanel = ref<HTMLElement>()
 const revision = ref(0)
 const uploadVersion = ref(0)
@@ -293,10 +293,8 @@ const ratioOptions = computed(() =>
 const resolutionOptions = computed(() =>
   (currentModel.value?.resolution || []).map((value) => ({ label: value, value }))
 )
-const productReferences = computed(() => [references])
-const promptReferences = computed(() => productReferences.value[0] || references)
 const images = computed(() =>
-  tool.value.groups.flatMap((group) => promptReferences.value[group.key] || [])
+  tool.value.groups.flatMap((group) => references[group.key] || [])
 )
 const referenceError = computed(() => {
   const raw = Number(
@@ -310,13 +308,13 @@ const referenceError = computed(() => {
     : ''
 })
 const points = useModelPoints(() => {
-  if (!currentModel.value || !outputs.value.length) return null
+  if (!currentModel.value || !modules.value.length) return null
   return modelQuote(currentModel.value, {
     resolution: resolution.value,
     outputFormat: isGptImageFlare.value ? outputFormat.value : undefined,
     ratio: aspect.value,
     imageCount: images.value.length,
-    count: outputs.value.length * productReferences.value.length,
+    count: modules.value.length,
   })
 })
 const canSubmit = computed(
@@ -328,8 +326,7 @@ const canSubmit = computed(
     !currentModel.value.disabled &&
     points.value != null &&
     !referenceError.value &&
-    outputs.value.length > 0 &&
-    outputs.value.every((output) => !!output.prompt.trim()) &&
+    modules.value.length > 0 &&
     tool.value.groups.every((group) => (references[group.key] || []).length >= group.min)
 )
 const pendingKey = computed(
@@ -341,34 +338,6 @@ watch(modelId, () => {
   if (!model?.resolution?.includes(resolution.value))
     resolution.value = model?.resolution?.[0] || ''
 })
-watch(
-  [
-    tool,
-    title,
-    sellingPoints,
-    requirements,
-    platform,
-    country,
-    language,
-    references,
-    selectedModules,
-    productMode,
-    fashionCounts,
-  ],
-  () => {
-    const prompts = buildImagePrompts(tool.value, {
-      title: title.value,
-      sellingPoints: sellingPoints.value,
-      requirements: requirements.value,
-      platform: platform.value + '，站点：' + country.value,
-      language: language.value,
-      references: promptReferences.value,
-      selectedModules: selectedModules.value,
-    })
-    outputs.value = prompts
-  },
-  { deep: true }
-)
 watch(fashionMode, () => {
   selectedModules.value = [...tool.value.defaults]
 })
@@ -391,7 +360,8 @@ watch(
     pendingItems.value = undefined
     uploadVersion.value++
     try {
-      const saved: unknown = JSON.parse(sessionStorage.getItem(pendingKey.value) || 'null')
+      const saved = JSON.parse(sessionStorage.getItem(pendingKey.value) || 'null') as
+        | DetailOrder | CollectionItem[] | null
       if (
         Array.isArray(saved) &&
         saved.length &&
@@ -405,7 +375,16 @@ watch(
             Array.isArray(item.image)
         )
       ) {
-        pendingItems.value = saved as CollectionItem[]
+        pendingItems.value = saved
+      } else if (
+        saved && !Array.isArray(saved) &&
+        typeof saved.idempotencyKey === 'string' &&
+        Array.isArray(saved.products) && saved.products.length &&
+        saved.products.every(product => product?.detail)
+      ) {
+        pendingItems.value = saved
+      }
+      if (pendingItems.value) {
         submitError.value = '上一次提交尚未确认。请核对原请求，系统将复用原任务，不另建相同任务。'
       }
     } catch {
@@ -477,43 +456,38 @@ async function generate() {
     openLogin()
     return
   }
-  if (submitting.value || (!pendingItems.value && !canSubmit.value)) return
+  if (disposed || submitting.value || (!pendingItems.value && !canSubmit.value)) return
   const storageKey = pendingKey.value
   const owner = userInfo.value?.id
   const code = tool.value.code
-  if (disposed || owner !== userInfo.value?.id || code !== tool.value.code) return
   if (!pendingItems.value) {
-    const model = currentModel.value!
-    pendingItems.value = productReferences.value.flatMap((product, productIndex) => {
-      const batchId = crypto.randomUUID()
-      const productImages = tool.value.groups.flatMap((group) => product[group.key] || [])
-      const productOutputs = outputs.value
-      return productOutputs.map((output, index) => ({
-        creationBatchId: batchId,
-        creationTitle:
-          title.value.trim() ||
-          (isFashion.value
-            ? `${tool.value.name}${
-                productMode.value === 'batch' ? ` · 商品 ${productIndex + 1}` : ''
-              }`
-            : ''),
-        creationIndex: index,
-        idempotencyKey: `creation:${crypto.randomUUID()}`,
-        creationTool: code,
-        creationLabel: output.label,
-        targetPlatform: platform.value,
-        language: language.value,
-        modelId: model.id,
-        model: model.model,
-        sellingPoints: sellingPoints.value,
-        requirements: requirements.value,
-        prompt: output.prompt.trim(),
-        aspectRatio: aspect.value,
-        output_format: isGptImageFlare.value ? outputFormat.value : undefined,
-        resolution: resolution.value,
-        image: productImages,
-      }))
-    })
+    const inferredTitle =
+      title.value.trim() ||
+      (sellingPoints.value
+        .trim()
+        .split('\n')
+        .map((line) => line.trim())
+        .find(Boolean)
+        ?.replace(/^(?:\d+[、.．]\s*)?(?:商品名称|产品名称)\s*[：:]\s*/, '')
+        .slice(0, 30) ?? '')
+    pendingItems.value = {
+      idempotencyKey: generationRequestId(),
+      modelId: currentModel.value!.id,
+      resolution: resolution.value,
+      output_format: isGptImageFlare.value ? outputFormat.value : undefined,
+      products: [{
+        detail: {
+          imageUrls: [...images.value],
+          title: inferredTitle,
+          sellingPoints: sellingPoints.value,
+          requirements: requirements.value,
+          platform: platform.value,
+          language: language.value,
+          aspectRatio: aspect.value,
+          modules: [...modules.value],
+        },
+      }],
+    }
   }
   try {
     sessionStorage.setItem(storageKey, JSON.stringify(pendingItems.value))
@@ -523,25 +497,22 @@ async function generate() {
     return
   }
   const items = pendingItems.value
+  if (!items) return
   resultsPanel.value?.scrollTo(0, 0)
   submitting.value = true
   submitError.value = ''
   try {
-    if (isFashion.value) {
-      for (let offset = 0; offset < items.length; offset += 6) {
-        if (disposed || owner !== userInfo.value?.id || code !== tool.value.code) return
-        await submitCollection(items.slice(offset, offset + 6))
-      }
-    } else await submitCollection(items)
+    if (Array.isArray(items)) await submitCollection(items)
+    else await submitDetailOrder(items)
     sessionStorage.removeItem(storageKey)
     if (code === tool.value.code && owner === userInfo.value?.id) {
       pendingItems.value = undefined
       revision.value++
     }
-    addToast('图片已提交，生成结果会自动更新', 'success')
+    addToast('任务已提交，后台将自动策划并生成图片', 'success')
   } catch (e) {
     if (code !== tool.value.code || owner !== userInfo.value?.id) return
-    if (!isFashion.value && e instanceof ApiError && e.code >= 400 && e.code < 500) {
+    if (e instanceof ApiError && e.code >= 400 && e.code < 500) {
       sessionStorage.removeItem(storageKey)
       pendingItems.value = undefined
     }

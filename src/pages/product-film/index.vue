@@ -268,10 +268,11 @@
             </article>
           </div>
           <ResultPagination
-            v-if="tasks.length && total > 15"
+            v-if="tasks.length"
             :current="page"
             :total="total"
             :page-size="15"
+            :show-size-changer="false"
             class="film-pagination"
             @change="changePage"
           />

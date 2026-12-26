@@ -14,3 +14,9 @@ export function cosThumbnail(url?: string | null): string {
   if (!/^https?:\/\/[\w-]+\.cos\.[\w-]+\.myqcloud\.com\/[^?#]+$/i.test(url)) return url
   return url + '?imageView2/2/w/800/format/webp/q/80/ignore-error/1'
 }
+
+/** 兼容历史记录中的画幅与像素尺寸写法。 */
+export function previewAspectRatio(ratio?: string | null): string {
+  const match = ratio?.trim().match(/^([1-9]\d*)\s*[:/x×]\s*([1-9]\d*)$/i)
+  return match ? `${match[1]} / ${match[2]}` : '1 / 1'
+}

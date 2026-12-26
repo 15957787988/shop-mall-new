@@ -44,7 +44,7 @@
       </template>
 
     </div>
-    <div class="image-card__caption">原图</div>
+    <div class="image-card__caption"><span class="image-card__label">原图</span></div>
   </div>
 
   <div

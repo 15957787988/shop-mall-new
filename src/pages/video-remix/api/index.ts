@@ -62,8 +62,8 @@ export function createReplicateTask(
 }
 
 export const PAGE_SIZE = 15
-export function pageReplicateTasks(pageNo = 1) {
-  return http.get<{ list: ReplicateTask[]; total: number }>(path, { pageNo, pageSize: PAGE_SIZE })
+export function pageReplicateTasks(pageNo = 1, pageSize = PAGE_SIZE) {
+  return http.get<{ list: ReplicateTask[]; total: number }>(path, { pageNo, pageSize })
 }
 
 export type StudioKind = 'image' | 'video'

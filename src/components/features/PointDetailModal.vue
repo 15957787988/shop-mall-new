@@ -63,7 +63,10 @@ const pagination = computed(() => ({
   current: pageNo.value,
   pageSize: pageSize.value,
   total: total.value,
+  hideOnSinglePage: true,
   showSizeChanger: true,
+  pageSizeOptions: ['10', '20', '50'],
+  showQuickJumper: true,
   showTotal: (t: number) => `共 ${t} 条`,
 }))
 

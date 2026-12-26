@@ -223,9 +223,10 @@
             </article>
           </div>
           <ResultPagination
+            v-model:page-size="pageSize"
             :current="page"
             :total="tasks.length"
-            :page-size="15"
+            :page-size="pageSize"
             @change="page = $event"
           />
         </template>
@@ -286,7 +287,8 @@ import {
 } from './api'
 const selected = ref<TranslationTask>(),
   action = ref(''),
-  page = ref(1)
+  page = ref(1),
+  pageSize = ref(15)
 function paintThumb(event: Event) {
   const video = event.target as HTMLVideoElement
   if (video.duration > 0.1) video.currentTime = 0.1
@@ -330,11 +332,11 @@ const error = ref(''),
   config = ref<TranslationConfig>(),
   tasks = ref<TranslationTask[]>([]),
   pending = ref<TranslationRequest>()
-const pagedTasks = computed(() => tasks.value.slice((page.value - 1) * 15, page.value * 15))
+const pagedTasks = computed(() => tasks.value.slice((page.value - 1) * pageSize.value, page.value * pageSize.value))
 watch(
   () => tasks.value.length,
   (count) => {
-    page.value = Math.min(page.value, Math.max(1, Math.ceil(count / 15)))
+    page.value = Math.min(page.value, Math.max(1, Math.ceil(count / pageSize.value)))
   }
 )
 const languages = computed(() => config.value?.languages || voiceLanguages)

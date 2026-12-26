@@ -14,7 +14,7 @@ export interface GenerationSettings {
 export function generationSettingItems(work: GenerationSettings, showPoints = true) {
   const rows: { label: string; value: string }[] = []
   const settings: [string, string | undefined][] = [
-    ['平台', work.targetPlatform], ['站点', work.country], ['语言', work.language],
+    ['平台', work.targetPlatform], ['语言', work.language],
     ['模型', work.modelName || work.model], ['比例', work.ratio], ['分辨率', work.resolution],
   ]
   for (const [label, value] of settings) {

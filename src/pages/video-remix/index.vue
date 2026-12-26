@@ -258,9 +258,10 @@
             </article>
           </div>
           <ResultPagination
+            v-model:page-size="historyPageSize"
             :current="historyPage"
             :total="total"
-            :page-size="PAGE_SIZE"
+            :page-size="historyPageSize"
             :loading="historyLoading"
             @change="fetchHistory"
           />
@@ -505,6 +506,7 @@ const activeTask = computed(
   () => tasks.value.find((task) => task.id === selectedId.value) || tasks.value[0]
 )
 const historyPage = ref(1)
+const historyPageSize = ref(PAGE_SIZE)
 const total = ref(0)
 const historyLoading = ref(false)
 const historyError = ref('')
@@ -514,16 +516,17 @@ let timer: ReturnType<typeof setTimeout> | undefined
 let retryKey = ''
 let retryInput = ''
 let historySeq = 0
-async function fetchHistory(no = historyPage.value) {
+async function fetchHistory(no = historyPage.value, size = historyPageSize.value) {
+  historyPageSize.value = size
   if (!isLoggedIn.value || disposed) return
   const currentSession = session
   const seq = ++historySeq
   historyLoading.value = true
   clearTimeout(timer)
   try {
-    const result = await pageReplicateTasks(no)
+    const result = await pageReplicateTasks(no, historyPageSize.value)
     if (disposed || currentSession !== session || seq !== historySeq) return
-    const lastPage = Math.max(1, Math.ceil(result.total / PAGE_SIZE))
+    const lastPage = Math.max(1, Math.ceil(result.total / historyPageSize.value))
     if (no > lastPage) {
       await fetchHistory(lastPage)
       return

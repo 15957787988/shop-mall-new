@@ -110,7 +110,7 @@
           </div>
           <TranslationGuide :path="screenTextPath" />
         </div>
-        <ResultPagination :current="page" :total="items.length" :page-size="pageSize" @change="page = $event" />
+        <ResultPagination v-model:page-size="pageSize" :current="page" :total="items.length" :page-size="pageSize" @change="page = $event" />
       </main>
       <Modal :open="!!selected" :footer="null" width="1080px" centered destroy-on-close wrap-class-name="studio-preview"
         @cancel="closeMedia">
@@ -287,8 +287,8 @@ const estimate = computed(() => {
 })
 watch(inputs, releasePreviews, { deep: true })
 const items = ref<Item[]>([])
-const page = ref(1), pageSize = 15
-const pagedTasks = computed(() => items.value.slice((page.value - 1) * pageSize, page.value * pageSize))
+const page = ref(1), pageSize = ref(15)
+const pagedTasks = computed(() => items.value.slice((page.value - 1) * pageSize.value, page.value * pageSize.value))
 const pollFailed = ref(false), action = ref(''), media = ref('')
 const selected = ref<Item>(), failure = ref<Item>()
 const diagnosing = ref(false), diagnosis = ref('')
@@ -440,7 +440,7 @@ async function refresh(activeOnly = false) {
         if (request === balanceVersion) available.value = balance.translationAvailablePoints
       }).catch(() => { /* 保留上次余额 */ })
     }
-    page.value = Math.min(page.value, Math.max(1, Math.ceil(items.value.length / pageSize)))
+    page.value = Math.min(page.value, Math.max(1, Math.ceil(items.value.length / pageSize.value)))
     pollFailed.value = false
   } catch { if (current === pollVersion) pollFailed.value = true }
   finally {

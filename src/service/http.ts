@@ -162,7 +162,7 @@ axios.interceptors.response.use(
     const path = (res.config.url || '').split('?')[0]
     // 仅提交生成后同步余额，历史与状态查询不能再次触发余额查询。
     const submission = res.config.method?.toLowerCase() === 'post' && (
-      /\/ai\/(?:image|video)\/(?:common\/(?:generations|generate)|collections)$/.test(path)
+      /\/ai\/(?:image|video)\/(?:common\/(?:generations|generate)|collections|planned-collections)$/.test(path)
       || /\/ai\/video\/replicate\/(?:tasks|prompt)$/.test(path)
       || /\/ai\/shop\/image-group\/(?:generate|regenerate)$/.test(path)
       || /\/ai\/product-film\/generate$/.test(path)

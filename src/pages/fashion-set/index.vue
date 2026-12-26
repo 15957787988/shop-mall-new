@@ -116,13 +116,11 @@
           type="primary"
           size="large"
           block
-          :loading="submitting || planning"
-          :disabled="!isLoggedIn || submitting || planning || (!pendingItems && !canSubmit)"
+          :loading="submitting"
+          :disabled="!isLoggedIn || submitting || (!pendingItems && !canSubmit)"
           @click="generate"
           ><ThunderboltOutlined />{{
-            planning
-              ? `正在准备服装组图（已完成 ${fashionPlans.length}/${productReferences.length}）`
-              : pendingItems
+            pendingItems
               ? '核对并继续原请求'
               : isFashion
               ? `生成${tool.name}（${formatModelPoints(points)}）`
@@ -153,17 +151,17 @@ import { modelQuote, useModelPoints } from '@/composables/useModelPoints'
 import { useAuth } from '@/composables/useAuth'
 import { useToast } from '@/composables/useToast'
 import { ApiError } from '@/types/api'
+import { generationRequestId } from '@/service/generationSubmission'
 import { aiWriteSellingPoints } from '@/service/api/shop-image-group'
 import { imageTool } from '@/lib/creation/catalog'
 import {
   loadFashionWorkbenchConfig,
-  planFashionBasic,
-  planFashionPhotoshoot,
+  submitFashionOrder,
   submitCollection,
   type FashionMode,
   type FashionWorkbenchConfig,
   type CollectionItem,
-  type FashionPhotoshootPlan,
+  type FashionOrder,
 } from '@/pages/fashion-set/api'
 import FashionSetResults from './components/FashionSetResults.vue'
 
@@ -199,7 +197,7 @@ const { addToast } = useToast()
 const title = ref('')
 const sellingPoints = ref('')
 const requirements = ref('')
-const platform = ref('amazon')
+const platform = ref('淘宝天猫')
 const language = ref('英语')
 const references = reactive<Record<string, string[]>>({})
 const uploads = reactive<Record<string, boolean>>({})
@@ -219,19 +217,16 @@ const outputFormatOptions = ['png', 'jpeg', 'webp', 'svg', 'gif'].map((value) =>
   disabled: ['svg', 'gif'].includes(value),
 }))
 const submitting = ref(false)
-const planning = ref(false)
 const aiWriting = ref(false)
-const fashionPlans = ref<FashionPhotoshootPlan[]>([])
-const plannedFingerprint = ref('')
 let disposed = false
 const submitError = ref('')
-const pendingItems = ref<CollectionItem[]>()
+// 旧版本未确认的逐图请求仍用原接口和原请求键核对。
+const pendingItems = ref<FashionOrder | CollectionItem[]>()
 const revision = ref(0)
 const uploadVersion = ref(0)
 const locked = computed(
   () =>
     submitting.value ||
-    planning.value ||
     aiWriting.value ||
     modelBuilding.value ||
     !!pendingItems.value
@@ -252,7 +247,7 @@ const ratioOptions = computed(() =>
 const resolutionOptions = computed(() =>
   (currentModel.value?.resolution || []).map((value) => ({ label: value, value }))
 )
-const productReferences = computed(() =>
+const productReferences = computed<Record<string, string[]>[]>(() =>
   productMode.value === 'batch'
     ? (references.garment || []).map((url) => ({ ...references, garment: [url] }))
     : [{ ...references }]
@@ -325,8 +320,6 @@ watch(
     whiteBackgrounds,
   ],
   () => {
-    fashionPlans.value = []
-    plannedFingerprint.value = ''
     outputs.value = tool.value.modules
       .filter((module) => selectedModules.value.includes(module.id))
       .flatMap((module) =>
@@ -365,7 +358,8 @@ watch(
     pendingItems.value = undefined
     uploadVersion.value++
     try {
-      const saved: unknown = JSON.parse(sessionStorage.getItem(pendingKey.value) || 'null')
+      const saved = JSON.parse(sessionStorage.getItem(pendingKey.value) || 'null') as
+        | FashionOrder | CollectionItem[] | null
       if (
         Array.isArray(saved) &&
         saved.length &&
@@ -379,7 +373,16 @@ watch(
             Array.isArray(item.image)
         )
       ) {
-        pendingItems.value = saved as CollectionItem[]
+        pendingItems.value = saved
+      } else if (
+        saved && !Array.isArray(saved) &&
+        typeof saved.idempotencyKey === 'string' &&
+        Array.isArray(saved.products) && saved.products.length &&
+        saved.products.every(product => product && ('basic' in product || 'wear' in product))
+      ) {
+        pendingItems.value = saved
+      }
+      if (pendingItems.value) {
         submitError.value = '上一次提交尚未确认。请核对原请求，系统将复用原任务，不另建相同任务。'
       }
     } catch {
@@ -431,120 +434,46 @@ async function handleAiWrite() {
     aiWriting.value = false
   }
 }
-function fashionPlanRequests() {
-  return productReferences.value.map((product) => ({
-    garmentUrls: [...(product.garment || [])],
-    modelUrl: product.person?.[0] || '',
-    requirements: requirements.value,
-    aspectRatio: aspect.value,
-    output_format: isGptImageFlare.value ? outputFormat.value : undefined,
-    modules: tool.value.modules
-      .filter((module) => selectedModules.value.includes(module.id))
-      .map((module) => (module.variants?.length ? whiteView.value : module.id)),
-    counts: { ...fashionCounts },
-    language: language.value,
-    whiteBackgrounds: { ...whiteBackgrounds },
-  }))
-}
-async function prepareFashionPlans(): Promise<boolean> {
-  if (locked.value || !canSubmit.value) return false
-  const requests = fashionPlanRequests()
-  const fingerprint = JSON.stringify(requests)
-  const owner = userInfo.value?.id
-  if (plannedFingerprint.value !== fingerprint) {
-    fashionPlans.value = []
-    plannedFingerprint.value = fingerprint
-  }
-  planning.value = true
-  submitError.value = ''
-  try {
-    // 逐款分析；失败重试时保留本次已经完成的规划，尚不提交任何图片任务。
-    for (let index = fashionPlans.value.length; index < requests.length; index++) {
-      const request = requests[index]
-      const plan = isFashionWear.value
-        ? await planFashionPhotoshoot(request)
-        : await planFashionBasic(request)
-      if (
-        disposed ||
-        owner !== userInfo.value?.id ||
-        fingerprint !== JSON.stringify(fashionPlanRequests())
-      )
-        return false
-      if (
-        !plan.visualPlan?.trim() ||
-        !Array.isArray(plan.outputs) ||
-        plan.outputs.length !== outputs.value.length ||
-        plan.outputs.some(
-          (output, i) =>
-            output.id !== outputs.value[i].id ||
-            !output.label ||
-            !output.prompt?.trim() ||
-            output.prompt.length > 10000
-        )
-      ) {
-        throw new Error('服装组图方案不完整，尚未提交图片生成，请重试')
-      }
-      fashionPlans.value.push(plan)
-    }
-    return true
-  } catch (e) {
-    if (!disposed && owner === userInfo.value?.id)
-      submitError.value = e instanceof Error ? e.message : '服装组图规划失败，尚未提交图片生成'
-    return false
-  } finally {
-    planning.value = false
-  }
-}
-function adjustCount(id: string, max: number, delta: number) {
-  fashionCounts[id] = Math.max(1, Math.min(max, (fashionCounts[id] || 1) + delta))
-}
 async function generate() {
   if (!isLoggedIn.value) {
     openLogin()
     return
   }
-  if (submitting.value || planning.value || (!pendingItems.value && !canSubmit.value)) return
+  if (disposed || submitting.value || (!pendingItems.value && !canSubmit.value)) return
   const storageKey = pendingKey.value
   const owner = userInfo.value?.id
   const code = tool.value.code
-  if (!pendingItems.value && !(await prepareFashionPlans())) return
-  if (
-    disposed ||
-    owner !== userInfo.value?.id ||
-    code !== tool.value.code ||
-    (!pendingItems.value && !canSubmit.value)
-  )
-    return
   if (!pendingItems.value) {
-    const model = currentModel.value!
-    pendingItems.value = productReferences.value.flatMap((product, productIndex) => {
-      const batchId = crypto.randomUUID()
-      const productImages = tool.value.groups.flatMap((group) => product[group.key] || [])
-      const productOutputs = fashionPlans.value[productIndex].outputs
-      return productOutputs.map((output, index) => ({
-        creationBatchId: batchId,
-        creationTitle:
-          title.value.trim() ||
-          (isFashion.value
-            ? `${tool.value.name}${
-                productMode.value === 'batch' ? ` · 商品 ${productIndex + 1}` : ''
-              }`
-            : ''),
-        creationIndex: index,
-        idempotencyKey: `creation:${crypto.randomUUID()}`,
-        creationTool: code,
-        creationLabel: output.label,
-        language: language.value,
-        modelId: model.id,
-        model: model.model,
-        requirements: requirements.value,
-        prompt: output.prompt.trim(),
-        aspectRatio: aspect.value,
-        output_format: isGptImageFlare.value ? outputFormat.value : undefined,
-        resolution: resolution.value,
-        image: productImages,
-      }))
-    })
+    pendingItems.value = {
+      idempotencyKey: generationRequestId(),
+      modelId: currentModel.value!.id,
+      resolution: resolution.value,
+      output_format: isGptImageFlare.value ? outputFormat.value : undefined,
+      products: productReferences.value.map((product, index) => {
+        const info = {
+          title: title.value.trim() || tool.value.name + (productMode.value === 'batch' ? ' · 商品 ' + (index + 1) : ''),
+          language: language.value,
+        }
+        const request = {
+          garmentUrls: [...(product.garment || [])],
+          requirements: requirements.value,
+          aspectRatio: aspect.value,
+        }
+        if (isFashionWear.value) return { ...info, wear: { ...request, modelUrl: product.person?.[0] || '' } }
+        return {
+          ...info,
+          basic: {
+            ...request,
+            modules: tool.value.modules
+              .filter(module => selectedModules.value.includes(module.id))
+              .map(module => module.variants?.length ? whiteView.value : module.id),
+            counts: { ...fashionCounts },
+            whiteBackgrounds: { ...whiteBackgrounds },
+            language: language.value,
+          },
+        }
+      }),
+    }
   }
   try {
     sessionStorage.setItem(storageKey, JSON.stringify(pendingItems.value))
@@ -557,21 +486,22 @@ async function generate() {
   submitting.value = true
   submitError.value = ''
   try {
-    if (isFashion.value) {
+    if (Array.isArray(items)) {
+      // 兼容旧版分批提交中断后留下的请求。
       for (let offset = 0; offset < items.length; offset += 6) {
         if (disposed || owner !== userInfo.value?.id || code !== tool.value.code) return
         await submitCollection(items.slice(offset, offset + 6))
       }
-    } else await submitCollection(items)
+    } else await submitFashionOrder(items)
     sessionStorage.removeItem(storageKey)
     if (code === tool.value.code && owner === userInfo.value?.id) {
       pendingItems.value = undefined
       revision.value++
     }
-    addToast('图片已提交，生成结果会自动更新', 'success')
+    addToast('任务已提交，后台将自动策划并生成图片', 'success')
   } catch (e) {
     if (code !== tool.value.code || owner !== userInfo.value?.id) return
-    if (!isFashion.value && e instanceof ApiError && e.code >= 400 && e.code < 500) {
+    if (!Array.isArray(items) && e instanceof ApiError && e.code >= 400 && e.code < 500) {
       sessionStorage.removeItem(storageKey)
       pendingItems.value = undefined
     }

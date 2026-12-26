@@ -35,10 +35,6 @@
             <Select v-model:value="form.platform" :options="platformOptions" />
           </label>
           <label class="saleor-sidebar__field">
-            <span>站点</span>
-            <Select v-model:value="form.country" :options="countryOptions" />
-          </label>
-          <label class="saleor-sidebar__field">
             <span>语言</span>
             <Select v-model:value="form.language" :options="languageOptions" />
           </label>
@@ -65,6 +61,11 @@
             <Select v-model:value="form.outputFormat" :options="outputFormatOptions" />
           </label>
         </div>
+        <Alert
+          v-if="form.platform === 'TikTok Shop'"
+          type="info"
+          message="美国站图库按无叠字策划。建议选择方图，最多上传 9 张，主图需正面白底。生成图仅供创意参考，上架前请核对实拍要求。"
+        />
       </section>
 
       <section class="saleor-sidebar__section">
@@ -146,7 +147,7 @@
 <script setup lang="ts">
 import AiWriteButton from '@/components/AiWriteButton.vue'
 import { reactive, computed, ref, watch, onMounted } from 'vue'
-import { Input, Select, Button, Radio, Popover } from 'ant-design-vue'
+import { Alert, Input, Select, Button, Radio, Popover } from 'ant-design-vue'
 import { PlusOutlined, MinusOutlined, QuestionCircleOutlined } from '@ant-design/icons-vue'
 import uploadGuideImg from '@/assets/image/aiProductImage-tips.png'
 import { aiWriteSellingPoints } from '@/service/api/shop-image-group'
@@ -154,7 +155,6 @@ import { useAuth } from '@/composables/useAuth'
 import { useToast } from '@/composables/useToast'
 import ImageUpload from '@/components/UploadFile/src/ImageUpload.vue'
 import {
-  countryOptions,
   languageOptions,
   FALLBACK_RATIO_OPTIONS,
   platformOptions,
@@ -210,8 +210,7 @@ const form = reactive<SaleorFormData>({
     //'https://img.alicdn.com/imgextra/i2/2220869854318/O1CN01913XAlEYF2E1WPjS_!!4611686018427380846-0-item_pic.jpg_.webp',
     //'https://img.alicdn.com/imgextra/i3/2206896265887/O1CN01TlN9s3wcuLD1chua_!!2206896265887.jpg_.webp',
   ],
-  platform: 'amazon',
-  country: '中国',
+  platform: '淘宝天猫',
   language: '中文',
   aspectRatio: '1:1',
   resolution: '',

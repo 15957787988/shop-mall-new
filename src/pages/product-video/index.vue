@@ -203,9 +203,10 @@
           </article>
         </div>
         <ResultPagination
+          v-model:page-size="pageSize"
           :current="pageNo"
           :total="total"
-          :page-size="10"
+          :page-size="pageSize"
           :loading="listLoading"
           @change="fetchPage"
         />
@@ -317,6 +318,7 @@ const historyOpen = ref(false)
 const works = ref<StudioWork[]>([])
 const total = ref(0)
 const pageNo = ref(1)
+const pageSize = ref(10)
 const listLoading = ref(false)
 const downloadingId = ref<number>()
 const deletingId = ref<number>()
@@ -667,20 +669,21 @@ async function loadModels() {
   }
 }
 
-async function fetchPage(nextPage = 1) {
+async function fetchPage(nextPage = 1, nextSize = pageSize.value) {
+  pageSize.value = nextSize
   const seq = ++pageSeq
   listLoading.value = true
   try {
     const page = await pageStudioWorks(
       'video',
       nextPage,
-      10,
+      pageSize.value,
       productMode ? 'product-video' : 'video'
     )
     if (seq !== pageSeq) return
     pageFailed.value = false
     const list = page.list ?? []
-    const lastPage = Math.max(1, Math.ceil(page.total / 10))
+    const lastPage = Math.max(1, Math.ceil(page.total / pageSize.value))
     if (nextPage > lastPage) {
       await fetchPage(lastPage)
       return

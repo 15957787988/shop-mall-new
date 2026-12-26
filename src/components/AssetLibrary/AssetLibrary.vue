@@ -129,10 +129,11 @@
       </Spin>
       <footer class="asset-library__footer">
         <ResultPagination
-          v-if="!selectable || total > 24"
+          v-if="!selectable || total > pageSize"
+          v-model:page-size="pageSize"
           :current="pageNo"
           :total="total"
-          :page-size="24"
+          :page-size="pageSize"
           :loading="loading"
           @change="pageNo = $event; load()"
         />
@@ -217,6 +218,7 @@ const { isLoggedIn, sessionVersion, openLogin } = useAuth()
 const kind = ref(props.kinds.length === 1 ? props.kinds[0] : '')
 const scope = ref('all')
 const pageNo = ref(1)
+const pageSize = ref(24)
 const total = ref(0)
 const loading = ref(false)
 const uploading = ref(false)
@@ -311,7 +313,7 @@ async function load() {
       kind: kind.value || (props.kinds.length < 3 ? props.kinds.join(',') : undefined),
       projectId: scope.value === 'project' ? props.projectId : undefined,
       pageNo: pageNo.value,
-      pageSize: 24,
+      pageSize: pageSize.value,
     })
     if (request !== seq) return
     items.value = result.list.filter((asset) => props.kinds.includes(asset.kind))

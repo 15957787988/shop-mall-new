@@ -17,18 +17,23 @@
           <span class="detail-original-collage" :data-count="Math.min(group.originals.length, 3)">
             <img v-for="(url, index) in group.originals.slice(0, 3)" :key="`${index}-${url}`" :src="cosThumbnail(url)" :alt="`商品原图 ${index + 1}`" loading="lazy" />
           </span>
-          <span class="detail-card__original">原图</span>
+          <span class="detail-card__caption"><span class="detail-card__label">原图</span></span>
         </button>
-        <div v-for="work in group.works" :key="work.id" class="detail-card"><button type="button" class="detail-card__media" :disabled="pending(work) || !work.picUrl" :aria-busy="pending(work)" @click="openPreview(group, work.picUrl)">
-          <span v-if="pending(work)" class="detail-card__placeholder"><GenerationLoading /></span>
-          <img v-else-if="work.picUrl" :src="cosThumbnail(work.picUrl)" :alt="work.creationLabel || '详情页模块'" loading="lazy" />
-          <span v-else class="detail-card__placeholder"><WarningOutlined />{{ work.status === 30 ? work.errorMessage || '生成失败' : '结果暂不可用' }}</span>
-          <span class="detail-card__label">{{ work.creationLabel || '详情页模块' }}</span>
-        </button>
-        <div v-if="!pending(work)" class="detail-card__actions media-actions">
-          <button class="media-action" title="下载" aria-label="下载图片" :disabled="!work.picUrl" @click="downloadSingle(work)"><DownloadOutlined /></button>
-          <button class="media-action media-action--danger" title="删除" aria-label="删除图片" @click="removeSingle(work)"><DeleteOutlined /></button>
-        </div></div>
+        <div v-for="work in group.works" :key="work.id" class="detail-card">
+          <button type="button" class="detail-card__media"
+            :disabled="pending(work) || !work.picUrl" :aria-busy="pending(work)" @click="openPreview(group, work.picUrl)">
+            <span v-if="pending(work)" class="detail-card__placeholder"><GenerationLoading :label="work.prompt ? '生成中' : '策划中'" /></span>
+            <img v-else-if="work.picUrl" :src="cosThumbnail(work.picUrl)" :alt="work.creationLabel || '详情页模块'" loading="lazy" />
+            <span v-else class="detail-card__placeholder"><WarningOutlined />{{ work.status === 30 ? work.errorMessage || '生成失败' : '结果暂不可用' }}</span>
+          </button>
+          <div class="detail-card__caption">
+            <span class="detail-card__label" :title="work.creationLabel">{{ work.creationLabel || '详情页模块' }}</span>
+            <div v-if="!pending(work)" class="detail-card__actions media-actions">
+              <button class="media-action" title="下载" aria-label="下载图片" :disabled="!work.picUrl" @click="downloadSingle(work)"><DownloadOutlined /></button>
+              <button class="media-action media-action--danger" title="删除" aria-label="删除图片" @click="removeSingle(work)"><DeleteOutlined /></button>
+            </div>
+          </div>
+        </div>
       </div>
     </article>
     <Modal :open="!!longPreview" title="详情页长图预览" width="800px" @cancel="longPreview = undefined">
@@ -173,20 +178,42 @@ async function downloadLong(group: DetailWorkGroup) {
   &__strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: var(--creation-item-gap); }
 }
 .detail-card {
-  position: relative; width: 100%; min-width: 0; aspect-ratio: 1; padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: var(--color-surface-0); cursor: zoom-in;
-  img { width: 100%; height: 100%; object-fit: cover; }
-  &:disabled { cursor: default; }
-  &__original { position: absolute; bottom: 8px; left: 8px; padding: 4px 8px; border-radius: 6px; color: var(--color-on-media); background: var(--color-media-veil); }
-  &__label { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 16px); padding: 4px 8px; border-radius: 6px; text-align: left; font-size: 12px; font-weight: 400; color: var(--color-on-media); background: var(--color-media-veil); }
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  &--original { align-self: start; cursor: zoom-in; }
+  &__media, .detail-original-collage {
+    position: relative;
+    width: 100%;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: 10px;
+    background: var(--color-surface-2);
+  }
+  &__media { display: block; cursor: zoom-in; &:disabled { cursor: default; } }
+  img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+  &__caption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    min-height: 36px;
+    margin-top: 6px;
+    font-size: 13px;
+    color: var(--color-ink-secondary);
+  }
+  &__label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  &__actions { flex-shrink: 0; }
   &__placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; height: 100%; padding: 20px; color: var(--color-ink-secondary); }
 }
 .detail-original-collage {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  img { display: block; min-height: 0; }
+  grid-template-rows: minmax(0, 1fr);
   &[data-count='1'] { grid-template-columns: minmax(0, 1fr); }
   &[data-count='3'] { grid-template-rows: repeat(2, minmax(0, 1fr)); img:first-child { grid-row: span 2; } }
 }

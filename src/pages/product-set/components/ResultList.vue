@@ -15,7 +15,7 @@
         :refresh-results="refreshResults"
         @regenerated="emit('regenerated')"
       />
-      <ResultPagination :current="page" :total="total" :page-size="pageSize" :loading="loading" @change="emit('change-page', $event)" />
+      <ResultPagination :current="page" :total="total" :page-size="pageSize" :loading="loading" @change="(p, s) => emit('change-page', p, s)" />
     </div>
   </div>
 </template>
@@ -50,7 +50,7 @@ const lazyload = inject<LazyloadInstance>('Lazyload')
 
 const emit = defineEmits<{
   regenerated: []
-  'change-page': [page: number]
+  'change-page': [page: number, pageSize?: number]
 }>()
 
 function bindLazyRoot() {

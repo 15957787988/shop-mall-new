@@ -19,7 +19,7 @@ export const PAGE_SIZE = 10;
 export const POLL_INTERVAL = 15000;
 
 
-export { platformOptions, countryOptions, languageOptions } from '@/constants/creation-options';
+export { platformOptions, languageOptions } from '@/constants/creation-options';
 
 /** 模型列表未加载时的兜底比例（与多数模型默认一致） */
 export const FALLBACK_RATIO_OPTIONS = [{ label: "1:1", value: "1:1" }];
@@ -50,7 +50,7 @@ export function defaultStructureConfig() {
     {
       key: "detail",
       label: "其他",
-      desc: "首张展示商品结构，后续按品类匹配细节、规格等",
+      desc: "默认第 1 张为多功能信息图，第 2 张为使用方法，其余由 AI 策划",
       count: 2,
       min: 0,
     },

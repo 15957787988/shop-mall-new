@@ -19,7 +19,7 @@ export interface StudioWorkGroup {
   details: StudioWork[]
 }
 
-export const PAGE_SIZE = 15
+export const PAGE_SIZE = 10
 
 export interface StudioWork {
   targetPlatform?: string
@@ -59,12 +59,12 @@ export function loadStudioModels(kind: StudioKind) {
   return fetchCommonAiModels(type, undefined, kind === 'video')
 }
 
-export function pageStudioWorks(pageNo: number, ids?: number[]) {
+export function pageStudioWorks(pageNo: number, ids?: number[], pageSize = PAGE_SIZE) {
   const creationTool = "detail-page"
   const url = '/admin-api/ai/image/my-batch-page'
   return http.get<PageResult<StudioWorkGroup>>(url, {
     pageNo,
-    pageSize: PAGE_SIZE,
+    pageSize,
     creationTool,
     ...(ids ? { ids: ids.join(',') } : {}),
   }).then(page => ({
@@ -143,18 +143,22 @@ export interface DetailPagePlanRequest {
   sellingPoints: string
   requirements: string
   platform: string
+  country?: string
+  aspectRatio?: string
   language: string
   modules: string[]
 }
 
-export interface DetailPagePlan {
-  visualPlan: string
-  outputs: { id: string; label: string; prompt: string }[]
+export interface DetailOrder {
+  idempotencyKey: string
+  modelId: number
+  resolution?: string
+  output_format?: string
+  products: { detail: DetailPagePlanRequest }[]
 }
 
-/** 只分析商品并规划提示词，不创建图片任务。 */
-export function planDetailPage(body: DetailPagePlanRequest) {
-  return http.post<DetailPagePlan>('/admin-api/ai/image/detail-page/plan', body)
+export function submitDetailOrder(order: DetailOrder) {
+  return http.post<number[]>('/admin-api/ai/image/planned-collections', order)
 }
 
 export type FashionMode = 'wear' | 'basic'

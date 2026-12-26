@@ -191,12 +191,13 @@
         重试加载
       </button>
       <a-pagination
-        v-if="projectTotal"
+        v-if="projectTotal + 1 > PROJECT_PAGE_SIZE"
         class="project-pagination"
         :current="projectPage"
         :total="projectTotal + 1"
         :page-size="PROJECT_PAGE_SIZE"
         :show-size-changer="false"
+        show-quick-jumper
         :disabled="projectsLoading"
         :show-total="() => '共 ' + projectTotal + ' 个画布'"
         responsive

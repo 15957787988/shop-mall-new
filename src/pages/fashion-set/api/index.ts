@@ -20,7 +20,7 @@ export interface StudioWorkGroup {
   details: StudioWork[]
 }
 
-export const PAGE_SIZE = 15
+export const PAGE_SIZE = 10
 
 export interface StudioWork {
   targetPlatform?: string
@@ -60,12 +60,12 @@ export function loadStudioModels(kind: StudioKind) {
   return fetchCommonAiModels(type, undefined, kind === 'video')
 }
 
-export function pageStudioWorks(pageNo: number, ids?: number[]) {
+export function pageStudioWorks(pageNo: number, ids?: number[], pageSize = PAGE_SIZE) {
   const creationTool = "fashion-set"
   const url = '/admin-api/ai/image/my-batch-page'
   return http.get<PageResult<StudioWorkGroup>>(url, {
     pageNo,
-    pageSize: PAGE_SIZE,
+    pageSize,
     creationTool,
     ...(ids ? { ids: ids.join(',') } : {}),
   }).then(page => ({
@@ -168,16 +168,6 @@ export interface FashionPhotoshootPlanRequest {
   aspectRatio: string
 }
 
-export interface FashionPhotoshootPlan {
-  visualPlan: string
-  outputs: { id: string; label: string; prompt: string }[]
-}
-
-/** 分析一套商品与人物，规划三个共用搭配和摄影主题的镜头，不创建图片任务。 */
-export function planFashionPhotoshoot(body: FashionPhotoshootPlanRequest) {
-  return http.post<FashionPhotoshootPlan>('/admin-api/ai/image/fashion/plan', body)
-}
-
 export type FashionMode = 'wear' | 'basic'
 
 export interface FashionWorkbenchMode {
@@ -195,6 +185,27 @@ export function loadFashionWorkbenchConfig() {
   return http.get<FashionWorkbenchConfig>('/admin-api/ai/image/fashion/config')
 }
 
-export function planFashionBasic(body: { garmentUrls: string[]; modules: string[]; counts: Record<string, number>; requirements: string; language?: string; whiteBackgrounds?: Record<string, boolean>; aspectRatio?: string }) {
-  return http.post<FashionPhotoshootPlan>('/admin-api/ai/image/fashion/basic-plan', body)
+interface BasicPlanRequest {
+  garmentUrls: string[]
+  modules: string[]
+  counts: Record<string, number>
+  requirements: string
+  language: string
+  whiteBackgrounds: Record<string, boolean>
+  aspectRatio: string
+}
+
+export interface FashionOrder {
+  idempotencyKey: string
+  modelId: number
+  resolution?: string
+  output_format?: string
+  products: ({
+    title: string
+    language: string
+  } & ({ basic: BasicPlanRequest } | { wear: FashionPhotoshootPlanRequest }))[]
+}
+
+export function submitFashionOrder(order: FashionOrder) {
+  return http.post<number[]>('/admin-api/ai/image/planned-collections', order)
 }

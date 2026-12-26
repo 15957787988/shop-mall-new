@@ -67,6 +67,7 @@ import {
   deleteShopImage,
 } from '@/pages/product-set/api'
 import { useToast } from '@/composables/useToast'
+import { previewAspectRatio } from '@/lib/image-assets'
 import { downloadBlob } from '../utils/constants'
 import ImageCard from './ImageCard.vue'
 import type { SaleorImageItem, SaleorResultGroup } from '../utils/types'
@@ -84,10 +85,7 @@ const deletingIds = ref(new Set<string>())
 const viewerVisible = ref(false)
 const viewerIndex = ref(0)
 
-const previewRatio = computed(() => {
-  const match = props.group.ratio?.trim().match(/^([1-9]\d*)\s*[:/x×]\s*([1-9]\d*)$/i)
-  return match ? `${match[1]} / ${match[2]}` : '1 / 1'
-})
+const previewRatio = computed(() => previewAspectRatio(props.group.ratio))
 
 const previewList = computed(() => {
   const urls: string[] = []

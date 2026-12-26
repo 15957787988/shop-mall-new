@@ -47,7 +47,7 @@
               :aria-busy="pending(work)"
               @click="openPreview(group, work)"
             >
-              <span v-if="pending(work)" class="fashion-image__placeholder"><GenerationLoading /></span>
+              <span v-if="pending(work)" class="fashion-image__placeholder"><GenerationLoading :label="work.prompt ? '生成中' : '策划中'" /></span>
               <img
                 v-else-if="work.picUrl"
                 :src="cosThumbnail(work.picUrl)"
@@ -85,9 +85,10 @@
       </article>
     </template>
     <ResultPagination
+      v-model:page-size="pageSize"
       :current="page"
       :total="total"
-      :page-size="PAGE_SIZE"
+      :page-size="pageSize"
       :loading="loading"
       @change="load"
     />
@@ -156,6 +157,7 @@ const { addToast } = useToast()
 const works = ref<StudioWork[]>([])
 const total = ref(0)
 const page = ref(1)
+const pageSize = ref(PAGE_SIZE)
 const loading = ref(false)
 const error = ref('')
 const viewerVisible = ref(false)
@@ -234,10 +236,13 @@ async function poll() {
     error.value = ''
     schedule()
   } catch {
-    if (token === version) error.value = '状态更新中断，请点击重试核对原任务；无需重新提交生成。'
+    if (token !== version) return
+    error.value = '状态更新暂时中断，正在自动重试，无需重新提交。'
+    schedule()
   }
 }
-async function load(no = 1) {
+async function load(no = 1, size = pageSize.value) {
+  pageSize.value = size
   const token = ++version
   clearTimeout(timer)
   error.value = ''
@@ -249,9 +254,9 @@ async function load(no = 1) {
   }
   loading.value = true
   try {
-    const result = await pageStudioWorks(no)
+    const result = await pageStudioWorks(no, undefined, pageSize.value)
     if (token !== version) return
-    const lastPage = Math.max(1, Math.ceil(result.total / PAGE_SIZE))
+    const lastPage = Math.max(1, Math.ceil(result.total / pageSize.value))
     if (no > lastPage) {
       await load(lastPage)
       return
@@ -261,7 +266,9 @@ async function load(no = 1) {
     page.value = no
     schedule()
   } catch (e) {
-    if (token === version) error.value = e instanceof Error ? e.message : '作品加载失败，请重试'
+    if (token !== version) return
+    error.value = e instanceof Error ? e.message : '作品加载失败，正在自动重试'
+    if (isLoggedIn.value) timer = setTimeout(() => void load(no), 10000)
   } finally {
     if (token === version) loading.value = false
   }

@@ -126,7 +126,7 @@
   opacity: 1;
 }
 
-// 三种组图工作区使用相同的列宽、间距和方形图片高度。
+// 三种组图工作区使用相同的列宽和间距。
 #app .result-group__grid,
 #app .detail-batch__strip,
 #app .fashion-group__grid {
@@ -286,7 +286,7 @@
   background: var(--color-surface-0);
 }
 
-// 成套结果统一竖向缩略图网格，标签与操作浮在图片底部。
+// 三种组图使用相同高度，图片保持比例并居中完整展示。
 #app .result-group__grid,
 #app .detail-batch__strip,
 #app .fashion-group__grid {
@@ -295,8 +295,6 @@
   gap: 12px;
   overflow: visible;
 }
-#app .result-group .image-card,
-#app .detail-batch .detail-card,
 #app .fashion-group .fashion-image {
   position: relative;
   min-width: 0;
@@ -327,21 +325,11 @@
   width: 100%;
   height: 100%;
   max-height: none;
-  object-fit: cover;
+  object-fit: contain;
+  object-position: center;
 }
-#app .result-group .image-card__caption {
-  position: absolute;
-  inset: auto 0 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 44px;
-  padding: 6px 8px;
-  background: linear-gradient(transparent, rgba(0,0,0,.35));
-  color: white;
-}
-#app .result-group .image-card__tools,
-#app .detail-batch .detail-card__actions.media-actions,
+#app .detail-batch .detail-original-collage { display: grid; }
+#app .result-group .image-card__wrap--original { display: flex; }
 #app .fashion-group .fashion-image__actions.media-actions {
   position: absolute;
   inset: auto 8px 8px auto;
@@ -354,8 +342,6 @@
   padding: 0;
   background: transparent;
 }
-#app .result-group .image-card__label,
-#app .detail-batch .detail-card__label,
 #app .fashion-group .fashion-image__label {
   max-width: calc(100% - 88px);
   overflow: hidden;
@@ -363,12 +349,12 @@
   text-overflow: ellipsis;
 }
 
-// 套图操作在悬停或键盘聚焦时出现，触屏设备保持可操作。
+// 保留图下操作的键盘焦点，悬停或聚焦时显示，触屏设备保持可操作。
+#app .fashion-group .fashion-image__actions.media-actions { visibility: hidden; }
 #app .result-group .image-card__tools,
 #app .detail-batch .detail-card__actions.media-actions,
 #app .fashion-group .fashion-image__actions.media-actions {
   opacity: 0;
-  visibility: hidden;
   pointer-events: none;
   transition: opacity .15s ease;
 }
@@ -402,20 +388,6 @@
   }
 }
 
-// 商品套图标签与操作保持独立间距，长标题不挤占按钮。
-#app .result-group .image-card__caption {
-  box-sizing: border-box;
-  min-height: 52px;
-  padding: 8px;
-}
-#app .result-group .image-card__label {
-  display: block;
-  min-width: 0;
-  max-width: calc(100% - 96px);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
 #app .result-group .image-card__tools {
   display: flex;
   align-items: center;
@@ -433,6 +405,58 @@
   padding: 0;
   margin: 0;
   border-radius: 8px;
+}
+
+// 商品套图与详情页的名称和操作固定在图片底部。
+#app .result-group .image-card,
+#app .detail-batch .detail-card {
+  position: relative;
+  height: 360px;
+  overflow: hidden;
+  border-radius: 12px;
+}
+#app .result-group .image-card__caption,
+#app .detail-batch .detail-card__caption {
+  position: absolute;
+  inset: auto 8px 8px;
+  z-index: 3;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  margin: 0;
+  pointer-events: none;
+}
+#app .result-group .image-card__label,
+#app .detail-batch .detail-card__label {
+  display: block;
+  min-width: 0;
+  padding: 5px 8px;
+  overflow: hidden;
+  border-radius: 7px;
+  background: var(--color-media-veil);
+  color: var(--color-on-media);
+  font-size: 13px;
+  line-height: 20px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#app .result-group .image-card__tools,
+#app .detail-batch .detail-card__actions.media-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+#app .result-group .image-card__tools .ant-btn,
+#app .detail-batch .detail-card__actions .media-action {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  flex: 0 0 36px;
+  border-radius: 9px;
+  background: var(--color-surface-0);
 }
 
 // 视频操作浮在封面上，悬停和键盘聚焦时显示。

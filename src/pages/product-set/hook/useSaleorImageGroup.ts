@@ -20,6 +20,7 @@ export function useSaleorImageGroup() {
   let pollTimer: ReturnType<typeof setTimeout> | null = null
   let inFlight: Promise<void> | null = null
   const page = ref(1)
+  const pageSize = ref(PAGE_SIZE)
   const total = ref(0)
   let epoch = 0
   let disposed = false
@@ -38,9 +39,9 @@ export function useSaleorImageGroup() {
     if (!silent) loading.value = true
     inFlight = (async () => {
       try {
-        const data = await pageShopImageGroup(no, PAGE_SIZE)
+        const data = await pageShopImageGroup(no, pageSize.value)
         if (disposed || current !== epoch) return
-        const lastPage = Math.max(1, Math.ceil(data.total / PAGE_SIZE))
+        const lastPage = Math.max(1, Math.ceil(data.total / pageSize.value))
         if (no > lastPage) { inFlight = null; await fetchResults(false, lastPage); return }
         loadFailed.value = false
         results.value = (data.list ?? []).map(groupVoToResult)
@@ -105,5 +106,5 @@ export function useSaleorImageGroup() {
     stopPolling()
   })
 
-  return { results, loadFailed, page, total, pageSize: PAGE_SIZE, changePage: (no: number) => fetchResults(false, no), loading, generating, fetchResults, handleGenerate }
+  return { results, loadFailed, page, total, pageSize, changePage: (no: number, size = pageSize.value) => { pageSize.value = size; return fetchResults(false, no) }, loading, generating, fetchResults, handleGenerate }
 }

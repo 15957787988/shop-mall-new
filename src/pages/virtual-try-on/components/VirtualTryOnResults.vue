@@ -68,7 +68,7 @@
         </div>
       </article>
     </div>
-    <ResultPagination :current="page" :total="total" :page-size="PAGE_SIZE" :loading="loading" @change="load" />
+    <ResultPagination v-model:page-size="pageSize" :current="page" :total="total" :page-size="pageSize" :loading="loading" @change="load" />
     <Modal
       :open="!!preview"
       :footer="null"
@@ -124,6 +124,7 @@ const { addToast } = useToast()
 const works = ref<StudioWork[]>([])
 const total = ref(0)
 const page = ref(1)
+const pageSize = ref(PAGE_SIZE)
 const loading = ref(false)
 const error = ref('')
 const preview = ref<StudioWork>()
@@ -148,16 +149,17 @@ async function poll() {
     if (token === version) error.value = '状态更新中断，请点击重试核对原任务；无需重新提交生成。'
   }
 }
-async function load(no = 1) {
+async function load(no = 1, size = pageSize.value) {
+  pageSize.value = size
   const token = ++version
   clearTimeout(timer)
   error.value = ''
   if (!isLoggedIn.value) { works.value = []; total.value = 0; loading.value = false; return }
   loading.value = true
   try {
-    const result = await pageStudioWorks(no)
+    const result = await pageStudioWorks(no, undefined, pageSize.value)
     if (token !== version) return
-    const lastPage = Math.max(1, Math.ceil(result.total / PAGE_SIZE))
+    const lastPage = Math.max(1, Math.ceil(result.total / pageSize.value))
     if (no > lastPage) { await load(lastPage); return }
     works.value = result.list || []
     total.value = result.total || 0

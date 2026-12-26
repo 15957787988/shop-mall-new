@@ -49,18 +49,13 @@
         <p class="templates-page__empty-desc">请调整筛选条件，或浏览全部模板</p>
       </div>
 
-      <div v-if="totalPages > 1" class="templates-page__pagination">
-        <template v-for="(n, idx) in visiblePages" :key="`${n}-${idx}`">
-          <span v-if="idx > 0 && n - visiblePages[idx - 1] > 1" class="templates-page__ellipsis">…</span>
-          <button
-            type="button"
-            :class="['templates-page__page-btn', { 'templates-page__page-btn--active': n === page }]"
-            @click="page = n"
-          >
-            {{ n }}
-          </button>
-        </template>
-      </div>
+      <ResultPagination
+        v-model:page-size="pageSize"
+        :current="page"
+        :total="filtered.length"
+        :page-size="pageSize"
+        @change="page = $event"
+      />
     </template>
   </PageContainer>
 </template>
@@ -72,11 +67,12 @@ import { LoadingOutlined } from '@ant-design/icons-vue'
 import PageContainer from '@/components/ui/PageContainer.vue'
 import FilterChips from '@/components/filters/FilterChips.vue'
 import TemplateCard from '@/components/cards/TemplateCard.vue'
+import ResultPagination from '@/components/ui/ResultPagination.vue'
 import { sortTemplates } from '@/lib/templates/sort'
 import axios from 'axios'
 import type { Template, TemplateCatalog } from '@/lib/templates/types'
 
-const PAGE_SIZE = 24
+const pageSize = ref(24)
 
 const ORIENTATION_MAP: Record<string, Template['orientation']> = {
   方形: 'square',
@@ -139,18 +135,9 @@ const filtered = computed(() => {
   return sortTemplates(list, sort.value)
 })
 
-const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PAGE_SIZE)))
-
 const pageItems = computed(() =>
-  filtered.value.slice((page.value - 1) * PAGE_SIZE, page.value * PAGE_SIZE)
+  filtered.value.slice((page.value - 1) * pageSize.value, page.value * pageSize.value)
 )
-
-const visiblePages = computed(() => {
-  const pages = Array.from({ length: totalPages.value }, (_, i) => i + 1).filter(
-    (n) => n === 1 || n === totalPages.value || Math.abs(n - page.value) <= 2
-  )
-  return pages
-})
 </script>
 
 <style scoped lang="scss">

@@ -59,12 +59,12 @@ export function loadStudioModels(kind: StudioKind) {
   return fetchCommonAiModels(type, undefined, kind === 'video')
 }
 
-export function pageStudioWorks(pageNo: number, ids?: number[]) {
+export function pageStudioWorks(pageNo: number, ids?: number[], pageSize = PAGE_SIZE) {
   const creationTool = 'product-retouch'
   const url = '/admin-api/ai/image/my-batch-page'
   return http.get<PageResult<StudioWorkGroup>>(url, {
     pageNo,
-    pageSize: PAGE_SIZE,
+    pageSize,
     creationTool,
     ...(ids ? { ids: ids.join(',') } : {}),
   }).then(page => ({

@@ -46,7 +46,6 @@ export interface StructureConfigItem {
 export interface SaleorFormData {
   productImages: string[];
   platform: string;
-  country: string;
   language: string;
   /** 对应上游 size，如 1:1、16:9 */
   aspectRatio: string;
